@@ -20,6 +20,8 @@ De sessielijst wordt elke minuut vernieuwd zolang de pagina zichtbaar is en je n
 
 ## Nakijken en beheren
 
+Het tabblad **Antwoorden** toont één compact raster met een rij per groepje. Kies een werkblad zoals **Ordenen**, **Groepsgrootte**, **Bewijs** of **Reflectie**. De koprij en groepsnamen blijven zichtbaar tijdens scrollen. Open een cel voor de volledige vraag, het antwoord en het modelantwoord. Met de pijltjestoetsen kun je tussen antwoordcellen bewegen. **Groepje nakijken** opent de bestaande feedbackweergave.
+
 - Kies een workshopronde en filter bijvoorbeeld op **Na te kijken**. Klik op een kolomtitel om te sorteren. De uitgebreide tabel is horizontaal verschuifbaar.
 - Open een groepje en kies **Wiskunde**, **Informatica** of **Reflectie**. Geef open antwoorden handmatig feedback. In **Beoordeling** geef je per leerdoel aan in hoeverre het is aangetoond en markeer je het nakijken als voltooid. Bewaar je wijzigingen.
 - In **Informatica** kun je twee runs naast elkaar zetten. **Agentvergelijking** toont per groepje de beste run binnen één gekozen spelvariant, modelversie, evaluatieseed en evaluatieomvang. De rangorde gebruikt de geëvalueerde winkans en daarna gemiddelde zoekstappen.

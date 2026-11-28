@@ -13,6 +13,7 @@ import {
   validateSession,
 } from "./data.js";
 import { detail } from "./detail.js";
+import {answerCell} from "./answers.js";
 import {
   leaderboard,
   management,
@@ -33,6 +34,7 @@ const newFilters = () => ({
 const filters = newFilters();
 const pages = ["Groepjes", "Antwoorden", "Agentvergelijking", "Beheer"];
 let offline = false;
+let answerSheet = "ordering";
 let localData = emptyData(),
   data = localData,
   token = "",
@@ -71,7 +73,7 @@ function render(focus = false) {
     : page === 0
       ? overview(data, filters, local())
       : page === 1
-        ? answersOverview(data, filters)
+        ? answersOverview(data, filters, answerSheet)
         : page === 2
           ? leaderboard(data, cohort, leaderRound)
           : management(data, local());
@@ -82,6 +84,7 @@ function render(focus = false) {
     ? "Inloggen als docent"
     : "Uitloggen";
   $("connection").dataset.action = local() ? "login" : "logout";
+  if(s && page===1)$("view").querySelector('[data-action="back"]').textContent="Terug naar antwoorden";
   if (focus) $("view").querySelector("h1")?.focus();
 }
 function openDialog(title, body) {
@@ -355,7 +358,24 @@ document.addEventListener("click", async (event) => {
   const button = event.target.closest("button");
   if (!button || button.disabled || busy) return;
   try {
-    if (button.dataset.page !== undefined) {
+    if (button.dataset.sheet) {
+      answerSheet=button.dataset.sheet;
+      render();
+      $("view").querySelector('[data-sheet="'+answerSheet+'"]').focus({preventScroll:true});
+    } else if(button.dataset.answerSession) {
+      const session=data.sessions.find(s=>s.id===button.dataset.answerSession);
+      if(!session)return;
+      const cell=answerCell(session,button.dataset.answerKey);
+      if(!cell)return;
+      const model=cell.modelKey && data.models[cell.modelKey];
+      openDialog(names(session),'<h3>'+h(cell.question)+'</h3><p class="wrap cell-full-answer">'+h(cell.answer || "Nog geen antwoord.")+'</p>'+(model?'<div class="model-answer"><h4>Modelantwoord</h4><p class="wrap">'+h(model)+'</p></div>':'')+'<div class="actions"><button type="button" data-review-group="'+h(session.id)+'" data-review-tab="'+cell.tab+'">Groepje nakijken</button><button type="button" class="primary" data-action="close">Sluiten</button></div>');
+    } else if(button.dataset.reviewGroup) {
+      selected=button.dataset.reviewGroup;
+      tab=Number(button.dataset.reviewTab);
+      pair=[];
+      $("dialog").close();
+      render(true);
+    } else if (button.dataset.page !== undefined) {
       selected = "";
       page = Number(button.dataset.page);
       notice("");
@@ -376,7 +396,7 @@ document.addEventListener("click", async (event) => {
         ?.focus();
     } else if (button.dataset.group) {
       selected = button.dataset.group;
-      page = 0;
+      if(page!==1)page=0;
       tab = 0;
       pair = [];
       notice("");
@@ -392,7 +412,7 @@ document.addEventListener("input", (e) => {
   const field = e.target;
   if (field.id === "search") {
     filters.search = field.value;
-    $("rows").innerHTML = page === 1 ? answerRows(data,filters) : overviewTable(data, filters, local());
+    $("rows").innerHTML = page === 1 ? answerRows(data,filters,answerSheet) : overviewTable(data, filters, local());
     return;
   }
   if (
@@ -418,6 +438,19 @@ document.addEventListener("input", (e) => {
   else g[section][field.dataset.key] = field.value;
   drafts.set(selected, g);
   notice("De beoordeling bevat onopgeslagen wijzigingen.");
+});
+document.addEventListener("keydown",event=>{
+  const cell=event.target.closest(".answer-cell");
+  if(!cell || !["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key))return;
+  const rows=[...cell.closest("tbody").rows];
+  const row=rows.indexOf(cell.closest("tr"));
+  const column=[...rows[row].querySelectorAll(".answer-cell")].indexOf(cell);
+  const nextRow=Math.max(0,Math.min(rows.length-1,row+(event.key==="ArrowDown"?1:event.key==="ArrowUp"?-1:0)));
+  const cells=[...rows[nextRow].querySelectorAll(".answer-cell")];
+  const nextColumn=Math.max(0,Math.min(cells.length-1,column+(event.key==="ArrowRight"?1:event.key==="ArrowLeft"?-1:0)));
+  event.preventDefault();
+  cells[nextColumn].focus({preventScroll:true});
+  cells[nextColumn].scrollIntoView({block:"nearest",inline:"nearest"});
 });
 document.addEventListener("change", (e) => {
   const el = e.target;

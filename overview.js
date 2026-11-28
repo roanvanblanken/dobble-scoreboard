@@ -1,3 +1,4 @@
+import {answerGrid,answerTabs} from "./answers.js";
 import {
   best,
   boolText,
@@ -7,7 +8,6 @@ import {
   hints,
   list,
   names,
-  mathResponse,
   nfmt,
   passes,
   pct,
@@ -43,23 +43,11 @@ const cols = [
   ["Python-ervaring", (s) => boolText(s.python)],
   ["Laatste activiteit", (s) => s.updatedAt],
 ];
-export function answerRows(data,filters) {
-  const groups=visibleSessions(data,filters);
-  if (!groups.length) return '<p class="blank">Er zijn geen groepjes voor deze selectie.</p>';
-  return groups.map(s=>{
-    const math=s.math || {}, reflection=s.reflection || {};
-    const answers=Object.entries(math.questions || {}).map(([key,question])=>{
-      const answer=key==='sort'
-        ? Object.entries(math.sort || {}).map(([i,symbol])=>'Kaart '+String.fromCharCode(65+Number(i))+' → '+(math.symbolNames?.[symbol] ?? symbol)).join('\n')
-        : mathResponse(math,key);
-      return '<tr><th scope="row">'+h(question)+'</th><td class="answer-text">'+h(answer || 'Nog geen antwoord.')+'</td></tr>';
-    }).join('');
-    const reflections=list(reflection.questions).map((question,i)=>'<tr><th scope="row">'+h(question)+'</th><td class="answer-text">'+h(reflection.answers?.[i] || 'Nog geen antwoord.')+'</td></tr>').join('');
-    return '<section class="answer-group"><div class="section-head"><h2>'+h(names(s))+'</h2><button data-group="'+h(s.id)+'">Nakijken en feedback</button></div><div class="group-progress"><span>'+h(s.stage)+'</span><progress max="100" value="'+progress(s)+'" aria-label="Workshopvoortgang"></progress><strong>'+nfmt(progress(s))+'%</strong></div><h3>Wiskunde</h3><div class="table-scroll"><table class="answer-table"><thead><tr><th>Vraag</th><th>Antwoord van het groepje</th></tr></thead><tbody>'+answers+'</tbody></table></div><h3>Reflectie</h3><div class="table-scroll"><table class="answer-table"><thead><tr><th>Vraag</th><th>Antwoord van het groepje</th></tr></thead><tbody>'+reflections+'</tbody></table></div></section>';
-  }).join('');
+export function answerRows(data, filters, sheet = "ordering") {
+  return answerGrid(visibleSessions(data,filters),sheet);
 }
-export function answersOverview(data,filters) {
-  return '<h1 tabindex="-1">Antwoorden van de groepjes</h1><div class="toolbar"><label class="search">Zoek een groepje<input id="search" type="search" value="'+h(filters.search)+'"></label><label>Workshopronde<select id="round">'+options([['','Alle rondes'],...roundOptions(data)],filters.round)+'</select></label></div><div id="rows">'+answerRows(data,filters)+'</div>';
+export function answersOverview(data, filters, sheet = "ordering") {
+  return '<section class="answer-sheet"><div class="sheet-heading"><h1 tabindex="-1">Antwoorden</h1><div class="toolbar"><label class="search">Groepje zoeken<input id="search" type="search" value="'+h(filters.search)+'"></label><label>Workshopronde<select id="round">'+options([['','Alle rondes'],...roundOptions(data)],filters.round)+'</select></label><label>Status<select id="status">'+options([['','Alle statussen'],['active','Actief'],['submitted','Ingeleverd'],['pending','Na te kijken'],['done','Beoordeeld'],['archive','Gearchiveerd']],filters.status)+'</select></label></div></div>'+answerTabs(sheet)+'<div id="rows">'+answerRows(data,filters,sheet)+'</div></section>';
 }
 function visibleSessions(data,filters) {
   return data.sessions.filter((s) => {
