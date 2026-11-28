@@ -454,6 +454,11 @@ document.addEventListener("keydown",event=>{
 });
 document.addEventListener("change", (e) => {
   const el = e.target;
+  if(el.id==="group-sort"){
+    filters.col=Number(el.value);
+    render();
+    $("group-sort").focus();
+  }
   if (el.id === "status" || el.id === "round") {
     filters[el.id] = el.value;
     render();

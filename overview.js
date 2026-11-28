@@ -98,33 +98,27 @@ export function overviewTable(data, filters, local) {
         : String(x).localeCompare(String(y), "nl", { numeric: true });
     return filters.desc ? -diff : diff;
   });
-  return `<div class="table-scroll" tabindex="0" role="region" aria-label="Groepjes, schuif horizontaal voor alle kolommen"><table class="wide"><thead><tr>${cols.map(([title], i) => `<th scope="col" ${i === 0 ? 'class="frozen"' : ""} ${filters.col === i ? 'aria-sort="' + (filters.desc ? "descending" : "ascending") + '"' : ""}><button data-sort="${i}">${title} ${filters.col === i ? (filters.desc ? "↓" : "↑") : ""}</button></th>`).join("")}</tr></thead><tbody>${rows
+  const headings=[["Groepje",0],["Voortgang",1],["Status",4],["Opdrachten",5],["Agent",7],["Activiteit",12]];
+  return `<div class="table-scroll group-list" role="region" aria-label="Groepjes"><table class="group-table"><colgroup><col style="width:23%"><col style="width:23%"><col style="width:15%"><col style="width:14%"><col style="width:12%"><col style="width:13%"></colgroup><thead><tr>${headings.map(([title,i])=>`<th scope="col" ${filters.col===i?'aria-sort="'+(filters.desc?'descending':'ascending')+'"':''}><button data-sort="${i}">${title} ${filters.col===i?(filters.desc?'↓':'↑'):''}</button></th>`).join("")}</tr></thead><tbody>${rows
     .map((s) => {
       const r = best(s),
         g = data.grades[s.id] || {};
       const cells = [
-        '<div class="progress-cell"><progress max="100" value="'+progress(s)+'" aria-label="Voortgang van '+h(names(s))+'"></progress><span>'+nfmt(progress(s))+'%</span></div>',
-        h(s.stage || "—"),
+        '<div class="progress-cell"><progress max="100" value="'+progress(s)+'" aria-label="Voortgang van '+h(names(s))+'"></progress><span>'+nfmt(progress(s))+'%</span></div><small>'+h(s.stage || "—")+'</small>',
         statusTag(
           s.submittedAt ? "Ingeleverd" : "Actief",
           s.submittedAt ? "good" : "",
-        ),
+        )+'<br>'+
         statusTag(
           review(s, g),
           g.complete ? "good" : s.submittedAt ? "wait" : "",
         ),
-        passes(s) + " / 4",
-        runs(s).length,
-        pct(r?.evaluation.rate),
-        nfmt(r?.evaluation.avgSteps),
-        hints(s),
-        list(s.informatics)
-          .map((v, i) => h(s.names[i] || "Leerling") + " · " + boolText(v))
-          .join("<br>") || "—",
-        boolText(s.python),
+        '<span>Wiskunde '+passes(s)+' / 4</span><small>'+runs(s).length+' trainingen · '+hints(s)+' hints</small>',
+        r?'<strong>'+pct(r.evaluation.rate)+'</strong><small>'+nfmt(r.evaluation.avgSteps)+' zoekstappen¹</small>':'<small>Nog geen training</small>',
         date(s.updatedAt),
       ];
-      return `<tr><th class="frozen" scope="row"><button class="link" data-group="${h(s.id)}">${h(names(s))}</button></th>${cells.map((v) => `<td>${v}</td>`).join("")}</tr>`;
+      const background=list(s.informatics).filter(value=>value===true).length+' / '+s.names.length+' informatica · Python '+boolText(s.python);
+      return `<tr><th scope="row"><button class="link group-name" data-group="${h(s.id)}"><span>${h(names(s))}</span></button><small>${h(background)}</small></th>${cells.map((v,i)=>`<td data-label="${headings[i+1][0]}">${v}</td>`).join("")}</tr>`;
     })
     .join(
       "",
@@ -153,9 +147,9 @@ export function overview(data, filters, local) {
     ],
     ["Beoordeeld", active.filter((s) => data.grades[s.id]?.complete).length],
   ];
-  return `<h1 tabindex="-1">Workshopoverzicht</h1><p class="lead">Volg de groepjes en bekijk hun bewijzen, experimenten en reflecties.</p>
+  return `<section class="group-overview"><h1 tabindex="-1">Groepjes</h1>
     <dl class="metrics">${metrics.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
-    <div class="section-head"><h2>Groepjes</h2></div><div class="toolbar">
+    <div class="toolbar">
       <label class="search">Zoeken<input type="search" id="search" placeholder="Naam of sessie" value="${h(filters.search)}"></label>
       <label>Workshopronde<select id="round">${options([["", "Alle rondes"], ...roundOptions(data)], filters.round)}</select></label>
       <label>Status<select id="status">${options(
@@ -169,7 +163,9 @@ export function overview(data, filters, local) {
         ],
         filters.status,
       )}</select></label>
-    </div><div id="rows">${overviewTable(data, filters, local)}</div>`;
+      <label>Sorteren<select id="group-sort">${options(cols.map(([label],i)=>[i,label]),filters.col)}</select></label>
+      <button type="button" data-sort="${filters.col}">${filters.desc?'Aflopend ↓':'Oplopend ↑'}</button>
+    </div><div id="rows">${overviewTable(data, filters, local)}</div></section>`;
 }
 export function leaderboard(data, current, round) {
   const groups = new Map();
