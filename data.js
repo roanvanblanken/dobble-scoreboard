@@ -23,11 +23,11 @@ export const strategies = [
 ];
 export const assignments = [
   ["Orden de kaarten", ["sort", "whyGroup"]],
-  ["Onderzoek kaart A", ["limit", "whyLimit"]],
+  ["Onderzoek kaart A", ["groupSymbols", "outsideStart", "groupOverlap", "availableSymbols", "limit", "whyLimit"]],
   ["Het mini-Dobble-spel", ["miniTotal"]],
   [
     "Bewijs de algemene stelling",
-    ["groups", "perGroup", "formula", "example", "proof"],
+    ["groups", "perGroup", "formula", "example", "proofGroups", "proofPerGroup", "proofTotal", "proof"],
   ],
 ];
 export const emptyData = () => ({
@@ -87,7 +87,7 @@ export const best = (s) =>
 export const hints = (s) =>
   list(s.math?.hints).reduce(
     (sum, num) => sum + (Number.isInteger(num) ? num : 0),
-    0,
+    (Number(s.math?.startHints) || 0)+list(s.math?.adaptiveHints).length,
   );
 export const passes = (s) =>
   list(s.math?.passed).filter((x) => x === true).length;

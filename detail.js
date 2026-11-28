@@ -26,7 +26,7 @@ const text = (value) =>
       ? JSON.stringify(value, null, 2)
       : (value ?? "—"),
   );
-const answerKeysOpen = new Set(["whyGroup", "whyLimit", "proof"]);
+const answerKeysOpen = new Set(["whyGroup", "whyLimit", "proof","proofGroups","proofPerGroup","proofTotal"]);
 export const options = (values, selected) =>
   values
     .map(
@@ -93,7 +93,7 @@ function mathematics(s, g, models, local) {
   const m = obj(s.math);
   const symbol = (id) => m.symbolNames?.[id] ?? String(id);
   const shownHints = (i) => {
-    const seen = list(m.hintTexts?.[i]).slice(0, m.hints?.[i] || 0);
+    const seen = m.usedHintTexts?.[i] || list(m.hintTexts?.[i]).slice(0, m.hints?.[i] || 0);
     return seen.length
       ? `<details><summary>Gebruikte hints</summary><ol>${seen.map((item) => `<li>${text(item)}</li>`).join("")}</ol></details>`
       : "";
@@ -124,7 +124,10 @@ function mathematics(s, g, models, local) {
           .join("")}</details>`
       : "";
   };
-  return `<h2>Wiskundige opdrachten</h2>${config(m)}${assignments
+  const extraKeys=Object.keys(obj(m.answers)).filter(key=>key==="startGroups" || key.startsWith("trial"));
+  const extraAnswers=extraKeys.length?'<section><h3>Startkaart en onderzochte keuzes</h3>'+facts(extraKeys.map(key=>[m.questions?.[key] || key,m.answers[key]]))+'<p class="small">'+(m.startAttempts || 0)+' controles bij de startkaart · '+(m.startHints || 0)+' hints</p>'+list(m.startHintTexts).slice(0,m.startHints || 0).map(hint=>'<p class="small">'+text(hint)+'</p>').join('')+'</section>':'';
+  const adaptive=list(m.adaptiveHints).length?'<details><summary>Hints bij het totale aantal kaarten</summary>'+list(m.adaptiveHints).map(hint=>'<p>Bij antwoord '+text(hint.answer)+'. '+text(hint.text)+'</p>').join('')+'</details>':'';
+  return `<h2>Wiskundige opdrachten</h2>${config(m)}${extraAnswers}${adaptive}${assignments
     .map(
       ([title, keys], i) =>
         `<section><div class="section-head"><h3>${h(title)}</h3><span class="meta">${nfmt(m.attempts?.[i] ?? 0)} pogingen · ${nfmt(m.hints?.[i] ?? 0)} hints · ${m.passed?.[i] ? "Afgerond" : "Open"}</span></div>${shownHints(i)}${pastAttempts(i)}${keys
