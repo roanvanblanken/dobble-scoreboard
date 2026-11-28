@@ -515,7 +515,7 @@ document.addEventListener("submit", async (e) => {
       drafts.clear();
       Object.assign(filters, newFilters());
       lastRead = stamp();
-      notice("Verbonden met de schoolopslag.");
+      notice("");
     } else {
       const round = {
         id: String(values.get("roundId")).trim(),
