@@ -36,6 +36,13 @@ export const emptyData = () => ({
   rounds: [],
   models: {},
 });
+export function mathResponse(math,key) {
+  const value=math.answers?.[key];
+  if(key.startsWith("trialCard_"))return ({start:"Startkaart",1:"Kaart B",2:"Kaart C",out:"Buitenstaander"})[value] || value;
+  if(key.startsWith("trialRule_"))return ({1:"Voorwaarde 1 · Verschillende symbolen per kaart",2:"Voorwaarde 2 · Precies één gedeeld symbool",3:"Voorwaarde 3 · Geen symbool op alle kaarten"})[value] || value;
+  if(key.startsWith("trialOverlap_") && value!==undefined)return value+" gedeelde symbolen";
+  return value;
+}
 export const list = (value) => (Array.isArray(value) ? value : []);
 export const obj = (value) =>
   value && typeof value === "object" && !Array.isArray(value) ? value : {};

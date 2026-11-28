@@ -7,6 +7,7 @@ import {
   hints,
   list,
   names,
+  mathResponse,
   nfmt,
   passes,
   pct,
@@ -50,7 +51,7 @@ export function answerRows(data,filters) {
     const answers=Object.entries(math.questions || {}).map(([key,question])=>{
       const answer=key==='sort'
         ? Object.entries(math.sort || {}).map(([i,symbol])=>'Kaart '+String.fromCharCode(65+Number(i))+' → '+(math.symbolNames?.[symbol] ?? symbol)).join('\n')
-        : math.answers?.[key];
+        : mathResponse(math,key);
       return '<tr><th scope="row">'+h(question)+'</th><td class="answer-text">'+h(answer || 'Nog geen antwoord.')+'</td></tr>';
     }).join('');
     const reflections=list(reflection.questions).map((question,i)=>'<tr><th scope="row">'+h(question)+'</th><td class="answer-text">'+h(reflection.answers?.[i] || 'Nog geen antwoord.')+'</td></tr>').join('');

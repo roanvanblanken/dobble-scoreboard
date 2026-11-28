@@ -9,6 +9,7 @@ import {
   levels,
   list,
   names,
+  mathResponse,
   nfmt,
   obj,
   passes,
@@ -125,7 +126,7 @@ function mathematics(s, g, models, local) {
       : "";
   };
   const extraKeys=Object.keys(obj(m.answers)).filter(key=>key==="startGroups" || key.startsWith("trial"));
-  const extraAnswers=extraKeys.length?'<section><h3>Startkaart en onderzochte keuzes</h3>'+facts(extraKeys.map(key=>[m.questions?.[key] || key,m.answers[key]]))+'<p class="small">'+(m.startAttempts || 0)+' controles bij de startkaart · '+(m.startHints || 0)+' hints</p>'+list(m.startHintTexts).slice(0,m.startHints || 0).map(hint=>'<p class="small">'+text(hint)+'</p>').join('')+'</section>':'';
+  const extraAnswers=extraKeys.length?'<section><h3>Startkaart en onderzochte keuzes</h3>'+facts(extraKeys.map(key=>[m.questions?.[key] || key,mathResponse(m,key)]))+'<p class="small">'+(m.startAttempts || 0)+' controles bij de startkaart · '+(m.startHints || 0)+' hints</p>'+list(m.startHintTexts).slice(0,m.startHints || 0).map(hint=>'<p class="small">'+text(hint)+'</p>').join('')+'</section>':'';
   const adaptive=list(m.adaptiveHints).length?'<details><summary>Hints bij het totale aantal kaarten</summary>'+list(m.adaptiveHints).map(hint=>'<p>Bij antwoord '+text(hint.answer)+'. '+text(hint.text)+'</p>').join('')+'</details>':'';
   return `<h2>Wiskundige opdrachten</h2>${config(m)}${extraAnswers}${adaptive}${assignments
     .map(
