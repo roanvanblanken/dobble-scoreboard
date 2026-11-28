@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Dobble Scoreboard · Docentomgeving</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script src="./config.js" defer></script>
+    <script type="module" src="./dashboard.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Ga naar de inhoud</a>
+    <div class="shell">
+      <header class="mast">
+        <strong
+          ><svg viewBox="0 0 64 44" width="48" height="33" aria-hidden="true">
+            <circle
+              cx="21"
+              cy="22"
+              r="17"
+              fill="none"
+              stroke="#c6e5ff"
+              stroke-width="2"
+            />
+            <circle
+              cx="41"
+              cy="20"
+              r="17"
+              fill="#275e88"
+              stroke="white"
+              stroke-width="2"
+            />
+            <path
+              d="m39 10 2.6 6.1 6.7.5-5.1 4.4 1.7 6.4-5.9-3.5-5.7 3.5 1.6-6.4-5.1-4.4 6.8-.5z"
+              fill="#d4eeff"
+            /></svg
+          >Dobble Scoreboard</strong
+        ><span>Docentomgeving</span>
+      </header>
+      <main class="panel" id="content" tabindex="-1">
+        <nav id="main-nav" class="main-nav" aria-label="Dashboard"></nav>
+        <section id="view" aria-label="Werkruimte"></section>
+        <footer>
+          <span id="source"></span
+          ><button type="button" id="connection"></button>
+        </footer>
+      </main>
+      <p id="notice" class="notice" role="status" aria-live="polite"></p>
+    </div>
+    <input
+      type="file"
+      id="files"
+      accept=".json,application/json"
+      multiple
+      hidden
+    />
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <div id="dialog-content"></div>
+    </dialog>
+    <noscript
+      >Schakel JavaScript in om sessies te bekijken en te beoordelen.</noscript
+    >
+  </body>
+</html>

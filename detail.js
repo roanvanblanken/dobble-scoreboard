@@ -1,0 +1,260 @@
+import {
+  assignments,
+  boolText,
+  cohort,
+  date,
+  escapeHtml as h,
+  goals,
+  hints,
+  levels,
+  list,
+  names,
+  nfmt,
+  obj,
+  passes,
+  pct,
+  progress,
+  review,
+  runs,
+  strategies,
+  variant,
+} from "./data.js";
+
+const text = (value) =>
+  h(
+    typeof value === "object" && value !== null
+      ? JSON.stringify(value, null, 2)
+      : (value ?? "—"),
+  );
+const answerKeysOpen = new Set(["whyGroup", "whyLimit", "proof"]);
+export const options = (values, selected) =>
+  values
+    .map(
+      ([v, label]) =>
+        `<option value="${h(v)}"${String(v) === String(selected) ? " selected" : ""}>${h(label)}</option>`,
+    )
+    .join("");
+const facts = (pairs) =>
+  `<dl class="facts">${pairs.map(([k, v]) => `<dt>${h(k)}</dt><dd>${text(v)}</dd>`).join("")}</dl>`;
+const graphic = (label, ratio, value) =>
+  `<div class="mini-bar"><span>${h(label)}</span><progress max="1" value="${Math.min(1, Math.max(0, Number(ratio) || 0))}" aria-label="${h(label)}"></progress><span>${h(value)}</span></div>`;
+const gradeField = (section, key, label, value, type) =>
+  type === "level"
+    ? `<label>${h(label)}<select data-grade="${section}" data-key="${h(key)}">${options(
+        levels.map((l) => [l, l]),
+        value || levels[0],
+      )}</select></label>`
+    : `<label>${h(label)}<textarea data-grade="${section}" data-key="${h(key)}" rows="2" maxlength="6000">${h(value)}</textarea></label>`;
+const saveGrade = (local) =>
+  `<button class="primary" type="button" data-action="save-grade">${local ? "Beoordeling lokaal bewaren" : "Beoordeling opslaan"}</button>`;
+
+function summary(s, g) {
+  return `<div class="details-grid"><section class="box"><h2>Groepje</h2>${facts(list(s.names).map((n, i) => [n, "Volgt informatica · " + boolText(s.informatics?.[i])]))}
+    ${facts([
+      ["Python-ervaring", boolText(s.python)],
+      ["Programmeeromgeving", s.mode === "code" ? "Python-stijl" : "Blokken"],
+      ["Workshopronde", s.workshopId],
+      ["Workshopversie", s.version],
+    ])}</section>
+    <section class="box"><h2>Voortgang</h2>${facts([
+      ["Onderdeel", s.stage],
+      ["Afgerond", nfmt(progress(s)) + "%"],
+      ["Wiskunde", passes(s) + " van 4 opdrachten"],
+      ["Gebruikte hints", hints(s)],
+      ["Trainingsruns", runs(s).length],
+      ["Gespeelde spellen", list(s.games).length],
+      ["Gestart", date(s.startedAt)],
+      ["Laatste activiteit", date(s.updatedAt)],
+      ["Ingeleverd", date(s.submittedAt)],
+      ["Nakijkstatus", review(s, g)],
+    ])}</section></div>`;
+}
+function config(math) {
+  const symbol = (id) => math.symbolNames?.[id] ?? String(id);
+  const card = (ids) => list(ids).map(symbol).join(" · ") || "—";
+  const cards = obj(math.cards);
+  return `<details><summary>Kaartconfiguratie van dit groepje</summary>${facts([
+    ["Startkaart", card(cards.start)],
+    ...list(cards.group).map((c, i) => [
+      "Kaart " + String.fromCharCode(65 + i),
+      card(c),
+    ]),
+    ["Buitenstaander", card(cards.outside)],
+    [
+      "Geprobeerd op kaart A",
+      list(math.tried)
+        .map((k) => (k === "new" ? "Nieuwe symbolen" : symbol(k)))
+        .join(", ") || "—",
+    ],
+    ["Aantal symbolen in het rekenvoorbeeld", math.example],
+  ])}</details>`;
+}
+function mathematics(s, g, models, local) {
+  const m = obj(s.math);
+  const symbol = (id) => m.symbolNames?.[id] ?? String(id);
+  const shownHints = (i) => {
+    const seen = list(m.hintTexts?.[i]).slice(0, m.hints?.[i] || 0);
+    return seen.length
+      ? `<details><summary>Gebruikte hints</summary><ol>${seen.map((item) => `<li>${text(item)}</li>`).join("")}</ol></details>`
+      : "";
+  };
+  const pastAttempts = (i) => {
+    const attempts = list(m.history).filter((row) => row?.exercise === i);
+    return attempts.length
+      ? `<details><summary>Bekijk antwoordpogingen (${attempts.length})</summary>${attempts
+          .map(
+            (row, n) =>
+              `<h4>Poging ${n + 1}</h4><p class="small muted">${h(date(row.at))} · ${row.completed ? "Afgerond" : "Nog open"}</p>${facts(
+                Object.entries(obj(row.answers)).map(([k, v]) => [
+                  m.questions?.[k] || k,
+                  k === "sort"
+                    ? Object.entries(obj(v))
+                        .map(
+                          ([j, x]) =>
+                            "Kaart " +
+                            String.fromCharCode(65 + Number(j)) +
+                            " → " +
+                            symbol(x),
+                        )
+                        .join(", ")
+                    : v,
+                ]),
+              )}`,
+          )
+          .join("")}</details>`
+      : "";
+  };
+  return `<h2>Wiskundige opdrachten</h2>${config(m)}${assignments
+    .map(
+      ([title, keys], i) =>
+        `<section><div class="section-head"><h3>${h(title)}</h3><span class="meta">${nfmt(m.attempts?.[i] ?? 0)} pogingen · ${nfmt(m.hints?.[i] ?? 0)} hints · ${m.passed?.[i] ? "Afgerond" : "Open"}</span></div>${shownHints(i)}${pastAttempts(i)}${keys
+          .map((k) => {
+            const response =
+              k === "sort"
+                ? Object.entries(obj(m.sort))
+                    .map(
+                      ([index, id]) =>
+                        "Kaart " +
+                        String.fromCharCode(65 + Number(index)) +
+                        " → " +
+                        symbol(id),
+                    )
+                    .join("\n")
+                : m.answers?.[k];
+            const check = answerKeysOpen.has(k)
+              ? "Open redenering · beoordeling door docent"
+              : m.checks?.[k] === true
+                ? "Automatische controle geslaagd"
+                : m.checks?.[k] === false
+                  ? "Automatische controle vraagt verbetering"
+                  : "Nog geen automatische controle";
+            return `<article class="answer"><h4>${h(m.questions?.[k] || k)}</h4><p class="response">${text(response || "Nog geen antwoord.")}</p><p class="small muted">${h(check)}</p>${models[k] ? `<details><summary>Modelantwoord</summary><p class="wrap">${text(models[k])}</p></details>` : ""}
+      <div class="section-stack">${answerKeysOpen.has(k) ? gradeField("mathLevels", k, "Beoordeling van de redenering", g.mathLevels[k], "level") : ""}${gradeField("mathFeedback", k, "Feedback bij deze vraag", g.mathFeedback[k])}</div></article>`;
+          })
+          .join("")}</section>`,
+    )
+    .join("")}
+    <div class="actions">${saveGrade(local)}</div>`;
+}
+function curve(series) {
+  const points = list(series).filter(
+    (p) => Number.isFinite(p.games) && Number.isFinite(p.rate),
+  );
+  if (!points.length) return "";
+  const max = Math.max(...points.map((p) => p.games), 1);
+  const coords = points
+    .map((p) =>
+      [
+        (42 + (p.games / max) * 310).toFixed(1),
+        (94 - Math.max(0, Math.min(1, p.rate)) * 76).toFixed(1),
+      ].join(","),
+    )
+    .join(" ");
+  return `<h4>Ontwikkeling tijdens training</h4><svg class="chart" viewBox="0 0 372 120" role="img" aria-label="Leercurve. Winstaandeel van 0 tot 100 procent over ${max} gespeelde potjes"><path d="M42 18H352 M42 56H352 M42 94H352" fill="none" stroke="#ccdeed"/><g fill="#47627d" font-size="10"><text x="4" y="21">100%</text><text x="14" y="97">0%</text><text x="40" y="111">0</text><text x="352" y="111" text-anchor="end">${max} potjes</text></g><polyline points="${coords}" fill="none" stroke="#2468a8" stroke-width="3"/></svg>
+    <details><summary>Leercurve in cijfers</summary>${facts(points.map((p) => [nfmt(p.games) + " potjes", pct(p.rate)]))}</details>`;
+}
+export function reward(run) {
+  if (run.source?.mode === "code")
+    return `<pre>${h(run.source.code || "Geen code ingevoerd.")}</pre>`;
+  const rules = list(run.source?.blocks ?? run.params.rules).filter(
+    (r) => r && r.enabled !== false,
+  );
+  return rules.length
+    ? rules
+        .map(
+          (r) =>
+            `<div class="rule">Als ${h(r.label || r.id)} · pas punten aan met ${r.points > 0 ? "+" : ""}${nfmt(r.points)}</div>`,
+        )
+        .join("")
+    : '<p class="small muted">Geen actieve beloningsblokken.</p>';
+}
+export function runData(run) {
+  const { evaluation: e, baseline: b = {}, params: p } = run;
+  return `<p class="small muted">${h(variant(run))}</p>
+    ${graphic("Winkans", e.rate, pct(e.rate))}${graphic("Baseline", b.rate, pct(b.rate))}
+    ${graphic("Zoekstappen", e.avgSteps / p.k, nfmt(e.avgSteps))}${graphic("Baselinestappen", b.avgSteps / p.k, nfmt(b.avgSteps))}
+    ${facts([
+      ["Trainingspotjes", nfmt(p.games)],
+      ["Trainingseed", p.seed],
+      ["Evaluatiepotjes", nfmt(e.n)],
+      ["Evaluatieseed", run.evaluationSeed],
+      ["Winstpartijen", e.wins],
+      ["Exploratie (ε)", p.epsilon],
+      ["Leersnelheid (α)", p.alpha],
+      ["Modelversie", run.modelVersion],
+      ["Uitgevoerd", date(run.createdAt)],
+    ])}
+    <h4>Strategiegebruik bij evaluatie</h4>${strategies.map((st, i) => graphic(st, e.choices?.[i], pct(e.choices?.[i]))).join("")}
+    <details><summary>Beloningsfunctie · ${run.source?.mode === "code" ? "Python-stijl" : "Blokken"}</summary>${reward(run)}</details>${curve(run.series)}`;
+}
+const runLabel = (r, i) => "Run " + (i + 1) + " · " + variant(r);
+function informatics(s, pair) {
+  const rs = runs(s);
+  const selected = [
+    rs.find((r) => r.id === pair[0]) || rs[0],
+    rs.find((r) => r.id === pair[1]) || rs[1],
+  ].filter(Boolean);
+  const opts = rs.map((r, i) => [r.id, runLabel(r, i)]);
+  const games = list(s.games);
+  return `<h2>Trainingsruns vergelijken</h2>${rs.length ? `<div class="compare section-stack">${selected.map((r, i) => `<article class="box"><label>${i ? "Tweede" : "Eerste"} run<select data-run="${i}">${options(opts, r.id)}</select></label>${runData(r)}</article>`).join("")}</div>${selected.length === 2 && (!cohort(selected[0]) || cohort(selected[0]) !== cohort(selected[1])) ? '<p class="muted">Deze runs hebben verschillende of onbekende evaluatieomstandigheden. Bekijk per run de vergelijking met de eigen baseline.</p>' : ""}` : '<p class="muted">Dit groepje heeft nog geen trainingsruns opgeslagen.</p>'}
+  <div class="section-head"><h2>Spellen tegen de agent</h2></div>${games.length ? `<div class="table-scroll" tabindex="0" role="region" aria-label="Spelresultaten"><table><thead><tr>${["Tijd", "Agent", "Spelmodus", "Uitslag", "Groepje", "Agent", "Fouten"].map((v) => `<th>${v}</th>`).join("")}</tr></thead><tbody>${games.map((g) => `<tr>${[date(g.createdAt), rs.some((r) => r.id === g.runId) ? "Run " + (rs.findIndex((r) => r.id === g.runId) + 1) : g.runId, g.mode, g.winner === "human" ? "Groepje wint" : g.winner === "bot" ? "Agent wint" : "—", g.humanWins, g.botWins, g.mistakes].map((v) => `<td>${text(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : '<p class="muted">Er is nog geen spel uitgespeeld.</p>'}`;
+}
+function reflection(s, g, local) {
+  const ref = obj(s.reflection);
+  const rs = runs(s),
+    chosen = rs.filter((r) => list(ref.selected).includes(r.id));
+  const questions = list(ref.questions);
+  return `<h2>Reflectie op de experimenten</h2>${chosen.length ? `<details open><summary>Geselecteerde trainingsresultaten</summary>${chosen.map((r) => `<p>Run ${rs.indexOf(r) + 1} · ${h(variant(r))} · ${pct(r.evaluation.rate)} gewonnen · ${nfmt(r.evaluation.avgSteps)} zoekstappen</p>`).join("")}</details>` : '<p class="small muted">Het groepje heeft nog geen trainingsruns bij de reflectie gekozen.</p>'}
+    ${questions.length ? questions.map((q, i) => `<article class="answer"><h3>${text(q)}</h3><p class="response">${text(ref.answers?.[i] || "Nog geen antwoord.")}</p>${gradeField("reflectionFeedback", String(i), "Feedback bij dit antwoord", g.reflectionFeedback[i])}</article>`).join("") : '<p class="muted">Er zijn nog geen reflectievragen opgeslagen.</p>'}
+    <div class="actions">${saveGrade(local)}</div>`;
+}
+function grading(g, local) {
+  return `<h2>Formatieve beoordeling</h2><div class="section-stack">${Object.entries(
+    goals,
+  )
+    .map(([id, label]) =>
+      gradeField("levels", id, label, g.levels[id], "level"),
+    )
+    .join("")}
+    ${gradeField("feedback", "", "Algemene feedback", g.feedback)}<label class="check"><input type="checkbox" data-grade="complete" ${g.complete ? "checked" : ""}>Markeer deze workshop als volledig beoordeeld</label></div><div class="actions">${saveGrade(local)}</div>`;
+}
+export const detailTabs = [
+  "Overzicht",
+  "Wiskunde",
+  "Informatica",
+  "Reflectie",
+  "Beoordeling",
+];
+export function detail(s, g, tab, pair, models, local) {
+  const sections = [
+    () => summary(s, g),
+    () => mathematics(s, g, models, local),
+    () => informatics(s, pair),
+    () => reflection(s, g, local),
+    () => grading(g, local),
+  ];
+  return `<button data-action="back" class="link backlink">Terug naar groepjes</button>
+    <h1 tabindex="-1">${h(names(s))}</h1><p class="meta">${h(s.workshopId)} · ${s.submittedAt ? "Ingeleverd" : "In uitvoering"}${g.archived ? " · Gearchiveerd" : ""}</p>
+    <nav class="tabs" aria-label="Onderdelen van dit groepje">${detailTabs.map((t, i) => `<button data-tab="${i}" ${tab === i ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</nav>
+    ${sections[tab]()}<div class="section-head"><h2>Sessiebeheer</h2></div><div class="actions"><button data-action="group-json">Groepje als JSON</button><button data-action="group-csv">Groepje als CSV</button><button data-action="archive">${g.archived ? "Terugzetten uit archief" : "Groepje archiveren"}</button>${!local && s.isTest === true ? '<button class="danger" data-action="delete">Testinzending verwijderen</button>' : ""}</div>`;
+}

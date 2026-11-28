@@ -1,0 +1,551 @@
+import {
+  backup,
+  emptyData,
+  escapeHtml as h,
+  idOK,
+  list,
+  names,
+  normalizeGrade,
+  obj,
+  parseImport,
+  resultsCsv,
+  saveFile,
+  validateSession,
+} from "./data.js";
+import { detail } from "./detail.js";
+import {
+  leaderboard,
+  management,
+  overview,
+  overviewTable,
+} from "./overview.js";
+
+const $ = (id) => document.getElementById(id);
+const newFilters = () => ({
+  search: "",
+  status: "",
+  round: "",
+  col: 12,
+  desc: true,
+});
+const filters = newFilters();
+const pages = ["Groepjes", "Agentvergelijking", "Beheer"];
+let localData = emptyData(),
+  data = localData,
+  token = "",
+  page = 0,
+  selected = "",
+  tab = 0,
+  pair = [],
+  cohort = "",
+  leaderRound = "";
+let lastRead = "",
+  loading = false,
+  busy = false,
+  epoch = 0;
+const drafts = new Map();
+const local = () => !token;
+const group = () => data.sessions.find((s) => s.id === selected);
+const grade = () =>
+  drafts.get(selected) || normalizeGrade(data.grades[selected]);
+const notice = (msg) => {
+  $("notice").textContent = msg;
+};
+function render(focus = false) {
+  $("main-nav").innerHTML = pages
+    .map(
+      (title, i) =>
+        `<button data-page="${i}" ${i === page ? 'aria-current="page"' : ""}>${title}</button>`,
+    )
+    .join("");
+  const s = group();
+  $("view").innerHTML = s
+    ? detail(s, grade(), tab, pair, data.models, local())
+    : page === 0
+      ? overview(data, filters, local())
+      : page === 1
+        ? leaderboard(data, cohort, leaderRound)
+        : management(data, local());
+  $("source").textContent = local()
+    ? "Lokale bestanden op dit apparaat"
+    : "Verbonden met schoolopslag · " + lastRead;
+  $("connection").textContent = local()
+    ? "Verbinden met schoolopslag"
+    : "Uitloggen";
+  $("connection").dataset.action = local() ? "login" : "logout";
+  if (focus) $("view").querySelector("h1")?.focus();
+}
+function openDialog(title, body) {
+  const dialog = $("dialog");
+  $("dialog-content").innerHTML =
+    `<h2 id="dialog-title">${h(title)}</h2>${body}`;
+  if (!dialog.open) dialog.showModal();
+}
+function baseUrl() {
+  const url = new URL(String(globalThis.DOBBLE_PROXY || ""));
+  if (
+    url.protocol !== "https:" &&
+    !(
+      url.protocol === "http:" &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+    )
+  )
+    throw Error("De docentproxy vereist HTTPS.");
+  if (url.username || url.password || url.search || url.hash)
+    throw Error("Controleer het publieke proxyadres in config.js.");
+  return url.href.replace(/\/$/, "");
+}
+async function api(path, method = "GET", body, auth = token) {
+  let response;
+  try {
+    response = await fetch(baseUrl() + path, {
+      method,
+      cache: "no-store",
+      credentials: "omit",
+      redirect: "error",
+      headers: {
+        Authorization: "Bearer " + auth,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(18000),
+    });
+  } catch {
+    throw Error(
+      "De schoolopslag is onbereikbaar. Controleer de verbinding en het proxyadres.",
+    );
+  }
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403)
+      throw Error("Toegang geweigerd. Controleer je docenttoegang.");
+    if (response.status === 429)
+      throw Error(
+        "De opslag is even druk. Probeer het over een minuut opnieuw.",
+      );
+    if (response.status === 409)
+      throw Error(
+        "De gegevens zijn intussen gewijzigd. Ververs de sessielijst.",
+      );
+    throw Error(
+      "Opslaan of ophalen is mislukt (HTTP " + response.status + ").",
+    );
+  }
+  return method === "GET" ? response.json() : null;
+}
+function serverData(value) {
+  if (!Array.isArray(value?.sessions))
+    throw Error("Onbekende gegevens ontvangen van de docentproxy.");
+  const sessions = value.sessions.map(validateSession);
+  return {
+    sessions,
+    rounds: list(value.rounds).filter(
+      (r) => idOK(r?.id) && typeof r.name === "string",
+    ),
+    grades: Object.fromEntries(
+      sessions
+        .filter((s) => value.grades?.[s.id])
+        .map((s) => [s.id, normalizeGrade(value.grades[s.id])]),
+    ),
+    models: obj(value.models),
+  };
+}
+function stamp() {
+  return (
+    "bijgewerkt om " +
+    new Date().toLocaleTimeString("nl-NL", {
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+  );
+}
+async function refresh(manual = false) {
+  const editing = document.activeElement?.matches("input, select, textarea");
+  if (
+    local() ||
+    loading ||
+    busy ||
+    (!manual &&
+      (document.hidden ||
+        $("dialog").open ||
+        drafts.size ||
+        selected ||
+        editing))
+  )
+    return;
+  loading = true;
+  const expected = epoch,
+    expectedToken = token;
+  try {
+    const incoming = serverData(await api("/teacher/sessions"));
+    if (expected !== epoch || expectedToken !== token) return;
+    data = incoming;
+    lastRead = stamp();
+    render();
+    if (manual) notice("De sessielijst is bijgewerkt.");
+  } catch (e) {
+    if (expected === epoch)
+      notice(e.message + " De laatst opgehaalde sessies blijven beschikbaar.");
+  } finally {
+    loading = false;
+  }
+}
+function exportData(type, sessions) {
+  const subset = sessions || data.sessions;
+  const name =
+    subset.length === 1 ? "dobble-" + subset[0].id : "dobble-scoreboard";
+  if (type === "csv")
+    saveFile(resultsCsv(data, subset), name + ".csv", "text/csv;charset=utf-8");
+  else saveFile(JSON.stringify(backup(data, subset), null, 2), name + ".json");
+}
+async function putGrade(id, next) {
+  next.updatedAt = new Date().toISOString();
+  if (!local())
+    await api(
+      "/teacher/sessions/" + encodeURIComponent(id) + "/grade",
+      "PUT",
+      next,
+    );
+  epoch++;
+  data.grades[id] = next;
+  drafts.delete(id);
+  if (local()) exportData("json", [data.sessions.find((s) => s.id === id)]);
+}
+function guardedLeave() {
+  if (!drafts.size) return true;
+  return confirm(
+    "Er zijn nog niet bewaarde beoordelingen. Wil je deze wijzigingen achterlaten?",
+  );
+}
+async function action(key) {
+  const s = group();
+  if (key === "close") {
+    $("dialog").close();
+    return;
+  }
+  if (key === "import") {
+    $("files").click();
+    return;
+  }
+  if (key === "clear") {
+    Object.assign(filters, newFilters());
+    render();
+    return;
+  }
+  if (key === "back") {
+    selected = "";
+    render(true);
+    return;
+  }
+  if (key === "refresh") {
+    await refresh(true);
+    return;
+  }
+  if (key === "show-archive") {
+    selected = "";
+    page = 0;
+    Object.assign(filters, newFilters(), { status: "archive" });
+    render(true);
+    return;
+  }
+  if (["all-json", "all-csv", "group-json", "group-csv"].includes(key)) {
+    exportData(
+      key.endsWith("json") ? "json" : "csv",
+      key.startsWith("group") ? [s] : undefined,
+    );
+    return;
+  }
+  if (key === "login") {
+    if (!globalThis.DOBBLE_PROXY) {
+      openDialog(
+        "Schoolopslag aansluiten",
+        '<p>Vul het openbare adres van je docentproxy in het bestand <code>config.js</code> van dit scoreboard in. Tot die tijd kun je workshopbestanden importeren en lokaal nakijken.</p><div class="actions"><button class="primary" data-action="close">Sluiten</button></div>',
+      );
+      return;
+    }
+    if (!guardedLeave()) return;
+    openDialog(
+      "Verbinden met schoolopslag",
+      '<form id="login-form"><p>Gebruik de docenttoegang van je workshopbeheerder.</p><label>Docenttoken<input name="token" type="password" autocomplete="off" required autofocus></label><p class="small" role="status" id="form-status"></p><div class="actions"><button type="submit" class="primary">Inloggen</button><button type="button" data-action="close">Annuleren</button></div></form>',
+    );
+    return;
+  }
+  if (key === "logout") {
+    if (!guardedLeave()) return;
+    epoch++;
+    token = "";
+    data = localData;
+    selected = "";
+    page = 0;
+    drafts.clear();
+    Object.assign(filters, newFilters());
+    render(true);
+    notice("Je bent uitgelogd.");
+    return;
+  }
+  if (key === "new-round") {
+    openDialog(
+      "Workshopronde aanmaken",
+      '<form id="round-form"><label>Naam van de ronde<input name="roundName" maxlength="80" required autofocus placeholder="Bijvoorbeeld 6 vwo november"></label><label>Ronde-ID voor de leerlinglink<input name="roundId" maxlength="48" pattern="[a-z0-9][a-z0-9\\-]*" required placeholder="6vwo-november"></label><p class="small" id="form-status" role="status"></p><div class="actions"><button class="primary">Ronde aanmaken</button><button type="button" data-action="close">Annuleren</button></div></form>',
+    );
+    return;
+  }
+  if (!s) return;
+  if (key === "delete" && !local() && s.isTest === true) {
+    openDialog(
+      "Testinzending verwijderen",
+      `<p>Wil je de testinzending van <strong>${h(names(s))}</strong> inclusief de beoordeling definitief verwijderen?</p><div class="actions"><button data-action="close" autofocus>Behouden</button><button class="danger" data-action="confirm-delete">Definitief verwijderen</button></div>`,
+    );
+    return;
+  }
+  busy = true;
+  try {
+    if (
+      key === "confirm-delete" &&
+      !local() &&
+      s.isTest === true &&
+      $("dialog").open
+    ) {
+      await api("/teacher/sessions/" + encodeURIComponent(s.id), "DELETE", {
+        confirm: s.id,
+      });
+      epoch++;
+      data.sessions = data.sessions.filter((item) => item.id !== s.id);
+      delete data.grades[s.id];
+      drafts.delete(s.id);
+      selected = "";
+      $("dialog").close();
+      render(true);
+      notice("De testinzending is verwijderd.");
+    }
+    if (key === "save-grade" || key === "archive") {
+      const next = structuredClone(grade());
+      if (key === "archive") next.archived = !next.archived;
+      const fields = [...$("view").querySelectorAll("[data-grade]")];
+      fields.forEach((field) => (field.disabled = true));
+      try {
+        await putGrade(s.id, next);
+      } finally {
+        fields.forEach((field) => (field.disabled = false));
+      }
+      render();
+      notice(
+        local()
+          ? "De beoordeling is bewaard in de gedownloade groepsbackup."
+          : "De beoordeling is opgeslagen in de schoolopslag.",
+      );
+    }
+  } finally {
+    busy = false;
+  }
+}
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("button");
+  if (!button || button.disabled || busy) return;
+  try {
+    if (button.dataset.page !== undefined) {
+      selected = "";
+      page = Number(button.dataset.page);
+      notice("");
+      render(true);
+    } else if (button.dataset.tab !== undefined) {
+      tab = Number(button.dataset.tab);
+      render();
+      $("view")
+        .querySelector('[data-tab="' + tab + '"]')
+        .focus();
+    } else if (button.dataset.sort !== undefined) {
+      const i = Number(button.dataset.sort);
+      filters.desc = filters.col === i ? !filters.desc : false;
+      filters.col = i;
+      render();
+      $("view")
+        .querySelector('[data-sort="' + i + '"]')
+        ?.focus();
+    } else if (button.dataset.group) {
+      selected = button.dataset.group;
+      page = 0;
+      tab = 0;
+      pair = [];
+      notice("");
+      render(true);
+    } else if (button.dataset.action) await action(button.dataset.action);
+  } catch (e) {
+    notice(e.message);
+    if ($("dialog").open && button.dataset.action === "confirm-delete")
+      $("dialog").close();
+  }
+});
+document.addEventListener("input", (e) => {
+  const field = e.target;
+  if (field.id === "search") {
+    filters.search = field.value;
+    $("rows").innerHTML = overviewTable(data, filters, local());
+    return;
+  }
+  if (
+    field.form?.id === "round-form" &&
+    field.name === "roundName" &&
+    !field.form.elements.roundId.dataset.manual
+  ) {
+    field.form.elements.roundId.value = field.value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 48);
+  }
+  if (field.form?.id === "round-form" && field.name === "roundId")
+    field.dataset.manual = "yes";
+  if (!field.dataset.grade || !group()) return;
+  const g = grade(),
+    section = field.dataset.grade;
+  if (section === "feedback") g.feedback = field.value;
+  else if (section === "complete") g.complete = field.checked;
+  else g[section][field.dataset.key] = field.value;
+  drafts.set(selected, g);
+  notice("De beoordeling bevat onopgeslagen wijzigingen.");
+});
+document.addEventListener("change", (e) => {
+  const el = e.target;
+  if (el.id === "status" || el.id === "round") {
+    filters[el.id] = el.value;
+    render();
+    $(el.id)?.focus();
+  }
+  if (el.id === "leader-round") {
+    leaderRound = el.value;
+    cohort = "";
+    render();
+    $("leader-round").focus();
+  }
+  if (el.id === "cohort") {
+    cohort = el.value;
+    render();
+    $("cohort").focus();
+  }
+  if (el.dataset.run !== undefined) {
+    pair[Number(el.dataset.run)] = el.value;
+    render();
+    $("view")
+      .querySelector('[data-run="' + el.dataset.run + '"]')
+      .focus();
+  }
+});
+document.addEventListener("submit", async (e) => {
+  if (!["login-form", "round-form"].includes(e.target.id)) return;
+  e.preventDefault();
+  if (busy) return;
+  busy = true;
+  const form = e.target,
+    values = new FormData(form),
+    submit = form.querySelector("[type=submit],button.primary");
+  submit.disabled = true;
+  try {
+    if (form.id === "login-form") {
+      const candidate = String(values.get("token")).trim();
+      const incoming = serverData(
+        await api("/teacher/sessions", "GET", undefined, candidate),
+      );
+      if (!$("dialog").open) return;
+      epoch++;
+      token = candidate;
+      data = incoming;
+      selected = "";
+      page = 0;
+      drafts.clear();
+      Object.assign(filters, newFilters());
+      lastRead = stamp();
+      notice("Verbonden met de schoolopslag.");
+    } else {
+      const round = {
+        id: String(values.get("roundId")).trim(),
+        name: String(values.get("roundName")).trim(),
+      };
+      if (!idOK(round.id) || !round.name)
+        throw Error("Vul een naam en een geldige ronde-ID in.");
+      if (
+        data.rounds.some((r) => r.id === round.id) ||
+        data.sessions.some((s) => s.workshopId === round.id)
+      )
+        throw Error("Kies een andere ronde-ID. Deze is al in gebruik.");
+      if (!local()) await api("/teacher/rounds", "POST", round);
+      epoch++;
+      data.rounds.push(round);
+      if (local()) exportData("json");
+      notice(
+        "Workshopronde " +
+          round.name +
+          " is aangemaakt." +
+          (local() ? " De lokale backup is gedownload." : ""),
+      );
+    }
+    $("dialog").close();
+    render(true);
+  } catch (err) {
+    if ($("form-status")) $("form-status").textContent = err.message;
+  } finally {
+    busy = false;
+    submit.disabled = false;
+  }
+});
+$("dialog").addEventListener("close", () => {
+  $("dialog-content").replaceChildren();
+});
+$("files").addEventListener("change", async (e) => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  if (!local() || !files.length) return;
+  const initial = epoch;
+  try {
+    const imports = [];
+    for (const file of files) {
+      if (file.size > 120 * 1024 * 1024)
+        throw Error("Dit bestand is te groot om als workshopbackup te openen.");
+      imports.push(parseImport(JSON.parse(await file.text())));
+    }
+    if (!local() || initial !== epoch) return;
+    const map = new Map(data.sessions.map((s) => [s.id, s]));
+    const roundMap = new Map(data.rounds.map((r) => [r.id, r]));
+    for (const item of imports) {
+      for (const s of item.sessions) {
+        const prior = map.get(s.id);
+        if (
+          !prior ||
+          String(s.updatedAt || "") >= String(prior.updatedAt || "")
+        )
+          map.set(s.id, s);
+      }
+      for (const [id, grade] of Object.entries(item.grades)) {
+        const prior = data.grades[id];
+        if (
+          !prior ||
+          String(grade.updatedAt || "") >= String(prior.updatedAt || "")
+        )
+          data.grades[id] = grade;
+      }
+      item.rounds.forEach((r) => roundMap.set(r.id, r));
+    }
+    data.sessions = [...map.values()];
+    data.rounds = [...roundMap.values()];
+    selected = "";
+    page = 0;
+    Object.assign(filters, newFilters());
+    render(true);
+    notice("Import voltooid. " + map.size + " groepje(s) beschikbaar.");
+  } catch (e) {
+    notice(
+      e instanceof SyntaxError
+        ? "Het bestand bevat geen geldige JSON."
+        : e.message,
+    );
+  }
+});
+window.addEventListener("beforeunload", (e) => {
+  if (drafts.size) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+setInterval(() => refresh(), 60_000);
+render();
