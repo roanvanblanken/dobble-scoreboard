@@ -18,6 +18,9 @@
 * {
   box-sizing: border-box;
 }
+html {
+  scrollbar-gutter: stable;
+}
 [hidden] {
   display: none !important;
 }
