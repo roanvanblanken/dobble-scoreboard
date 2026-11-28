@@ -35,6 +35,20 @@ body {
   margin: 0 auto;
   padding: clamp(16px, 3vw, 40px) clamp(10px, 3vw, 44px);
 }
+.login-panel{width:min(460px,100%);margin:clamp(24px,8vh,90px) auto;padding:clamp(24px,4vw,40px)}
+.login-panel h1{font-size:2rem}.login-panel>p{color:var(--muted);margin:14px 0 24px}
+.login-panel form{display:grid;gap:18px}.login-panel form button{width:100%}
+.login-panel>button{display:block;margin:18px auto 0}
+#form-status:not(:empty){padding:10px 12px;border-radius:8px;background:#fff0ed;color:#9b3535}
+.progress-cell{display:flex;gap:9px;align-items:center;min-width:130px}.progress-cell progress{min-width:72px}
+.group-progress{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:15px 0 22px;color:var(--muted)}
+.group-progress progress{flex:1;min-width:100px;max-width:420px;height:10px}
+.group-progress strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.answer-group+.answer-group{margin-top:42px;padding-top:12px;border-top:2px solid var(--line)}
+.answer-group h3{margin:22px 0 10px}
+.answer-table{table-layout:fixed}.answer-table th,.answer-table td{white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:top;line-height:1.55}
+.answer-table th{width:42%;font-weight:600}.answer-table td{background:#f8fbff}
+.answer-text{min-width:0}.model-answer{padding:15px;background:#eef6fc;border-radius:9px;margin:12px 0}
 .mast,
 .mast strong,
 .main-nav,

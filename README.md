@@ -12,7 +12,7 @@ Kies **Sessies importeren** om een of meer JSON-bestanden van groepjes te openen
 
 1. Start de afzonderlijke Dobble-proxy volgens de handleiding van dat project. Stel daar de Storage API-key en de docenttoegang in.
 2. Zet voor een gehoste installatie het publieke HTTPS-adres van de proxy in `config.js` als `globalThis.DOBBLE_PROXY = "https://proxy.example.org"`. Neem een eventueel pad naar de proxy mee. Geef de exacte origin van het scoreboard toegang in de proxyconfiguratie.
-3. Kies **Verbinden met schoolopslag** en voer het docenttoken in. Houd dit token op het eigen docentapparaat. De browser bewaart het token en de opgehaalde schoolgegevens uitsluitend in het geheugen van dit tabblad. Gebruik **Uitloggen** na het nakijken.
+3. Het dashboard opent met een inlogscherm. Vul de gebruikersnaam en het wachtwoord in die op de proxy zijn ingesteld via `DOBBLE_ADMIN_USERNAME` en `DOBBLE_ADMIN_PASSWORD`. De server controleert de gegevens en opent een tijdelijke docentsessie. Gebruik **Uitloggen** na het nakijken.
 
 Na inloggen gebruikt dit dashboard de afgeschermde docentroutes van de proxy. De proxy stuurt ook de modelantwoorden mee. Lokaal geïmporteerde leerlingbestanden bevatten de gegevens van het groepje. Modelantwoorden komen uitsluitend uit de aangemelde docentsessie. Bestanden importeren en lokale beoordelingen maken heeft alleen effect op de geopende lokale werkruimte.
 

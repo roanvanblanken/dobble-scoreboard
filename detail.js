@@ -56,7 +56,7 @@ function summary(s, g) {
       ["Workshopronde", s.workshopId],
       ["Workshopversie", s.version],
     ])}</section>
-    <section class="box"><h2>Voortgang</h2>${facts([
+    <section class="box"><h2>Voortgang</h2><progress max="100" value="${progress(s)}" aria-label="Workshopvoortgang"></progress>${facts([
       ["Onderdeel", s.stage],
       ["Afgerond", nfmt(progress(s)) + "%"],
       ["Wiskunde", passes(s) + " van 4 opdrachten"],
@@ -73,7 +73,7 @@ function config(math) {
   const symbol = (id) => math.symbolNames?.[id] ?? String(id);
   const card = (ids) => list(ids).map(symbol).join(" · ") || "—";
   const cards = obj(math.cards);
-  return `<details><summary>Kaartconfiguratie van dit groepje</summary>${facts([
+  return `<details open><summary>Kaartconfiguratie van dit groepje</summary>${facts([
     ["Startkaart", card(cards.start)],
     ...list(cards.group).map((c, i) => [
       "Kaart " + String.fromCharCode(65 + i),
@@ -148,7 +148,7 @@ function mathematics(s, g, models, local) {
                 : m.checks?.[k] === false
                   ? "Automatische controle vraagt verbetering"
                   : "Nog geen automatische controle";
-            return `<article class="answer"><h4>${h(m.questions?.[k] || k)}</h4><p class="response">${text(response || "Nog geen antwoord.")}</p><p class="small muted">${h(check)}</p>${models[k] ? `<details><summary>Modelantwoord</summary><p class="wrap">${text(models[k])}</p></details>` : ""}
+            return `<article class="answer"><h4>${h(m.questions?.[k] || k)}</h4><p class="response">${text(response || "Nog geen antwoord.")}</p><p class="small muted">${h(check)}</p>${models[k] ? `<div class="model-answer"><h4>Modelantwoord</h4><p class="wrap">${text(models[k])}</p></div>` : ""}
       <div class="section-stack">${answerKeysOpen.has(k) ? gradeField("mathLevels", k, "Beoordeling van de redenering", g.mathLevels[k], "level") : ""}${gradeField("mathFeedback", k, "Feedback bij deze vraag", g.mathFeedback[k])}</div></article>`;
           })
           .join("")}</section>`,
@@ -205,7 +205,7 @@ export function runData(run) {
       ["Uitgevoerd", date(run.createdAt)],
     ])}
     <h4>Strategiegebruik bij evaluatie</h4>${strategies.map((st, i) => graphic(st, e.choices?.[i], pct(e.choices?.[i]))).join("")}
-    <details><summary>Beloningsfunctie · ${run.source?.mode === "code" ? "Python-stijl" : "Blokken"}</summary>${reward(run)}</details>${curve(run.series)}`;
+    <details open><summary>Beloningsfunctie · ${run.source?.mode === "code" ? "Python-stijl" : "Blokken"}</summary>${reward(run)}</details>${curve(run.series)}`;
 }
 const runLabel = (r, i) => "Run " + (i + 1) + " · " + variant(r);
 function informatics(s, pair) {
@@ -255,6 +255,6 @@ export function detail(s, g, tab, pair, models, local) {
   ];
   return `<button data-action="back" class="link backlink">Terug naar groepjes</button>
     <h1 tabindex="-1">${h(names(s))}</h1><p class="meta">${h(s.workshopId)} · ${s.submittedAt ? "Ingeleverd" : "In uitvoering"}${g.archived ? " · Gearchiveerd" : ""}</p>
-    <nav class="tabs" aria-label="Onderdelen van dit groepje">${detailTabs.map((t, i) => `<button data-tab="${i}" ${tab === i ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</nav>
+    <div class="group-progress"><span>${h(s.stage)}</span><progress max="100" value="${progress(s)}" aria-label="Workshopvoortgang"></progress><strong>${nfmt(progress(s))}%</strong></div><nav class="tabs" aria-label="Onderdelen van dit groepje">${detailTabs.map((t, i) => `<button data-tab="${i}" ${tab === i ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</nav>
     ${sections[tab]()}<div class="section-head"><h2>Sessiebeheer</h2></div><div class="actions"><button data-action="group-json">Groepje als JSON</button><button data-action="group-csv">Groepje als CSV</button><button data-action="archive">${g.archived ? "Terugzetten uit archief" : "Groepje archiveren"}</button>${!local && s.isTest === true ? '<button class="danger" data-action="delete">Testinzending verwijderen</button>' : ""}</div>`;
 }

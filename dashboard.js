@@ -18,6 +18,8 @@ import {
   management,
   overview,
   overviewTable,
+  answersOverview,
+  answerRows,
 } from "./overview.js";
 
 const $ = (id) => document.getElementById(id);
@@ -29,7 +31,8 @@ const newFilters = () => ({
   desc: true,
 });
 const filters = newFilters();
-const pages = ["Groepjes", "Agentvergelijking", "Beheer"];
+const pages = ["Groepjes", "Antwoorden", "Agentvergelijking", "Beheer"];
+let offline = false;
 let localData = emptyData(),
   data = localData,
   token = "",
@@ -52,6 +55,10 @@ const notice = (msg) => {
   $("notice").textContent = msg;
 };
 function render(focus = false) {
+  const signedOut = local() && !offline;
+  $("login-screen").hidden = !signedOut;
+  $("content").hidden = signedOut;
+  if (signedOut) return;
   $("main-nav").innerHTML = pages
     .map(
       (title, i) =>
@@ -64,13 +71,15 @@ function render(focus = false) {
     : page === 0
       ? overview(data, filters, local())
       : page === 1
-        ? leaderboard(data, cohort, leaderRound)
-        : management(data, local());
+        ? answersOverview(data, filters)
+        : page === 2
+          ? leaderboard(data, cohort, leaderRound)
+          : management(data, local());
   $("source").textContent = local()
     ? "Lokale bestanden op dit apparaat"
     : "Verbonden met schoolopslag · " + lastRead;
   $("connection").textContent = local()
-    ? "Verbinden met schoolopslag"
+    ? "Inloggen als docent"
     : "Uitloggen";
   $("connection").dataset.action = local() ? "login" : "logout";
   if (focus) $("view").querySelector("h1")?.focus();
@@ -218,6 +227,9 @@ function guardedLeave() {
 }
 async function action(key) {
   const s = group();
+  if (key === "offline") {
+    offline = true;render();$("files").click();return;
+  }
   if (key === "close") {
     $("dialog").close();
     return;
@@ -263,16 +275,17 @@ async function action(key) {
       return;
     }
     if (!guardedLeave()) return;
-    openDialog(
-      "Verbinden met schoolopslag",
-      '<form id="login-form"><p>Gebruik de docenttoegang van je workshopbeheerder.</p><label>Docenttoken<input name="token" type="password" autocomplete="off" required autofocus></label><p class="small" role="status" id="form-status"></p><div class="actions"><button type="submit" class="primary">Inloggen</button><button type="button" data-action="close">Annuleren</button></div></form>',
-    );
+    offline = false;
+    render();
+    $("username").focus();
     return;
   }
   if (key === "logout") {
     if (!guardedLeave()) return;
+    try { await api("/teacher/logout","POST",{}); } catch {}
     epoch++;
     token = "";
+    offline = false;
     data = localData;
     selected = "";
     page = 0;
@@ -379,7 +392,7 @@ document.addEventListener("input", (e) => {
   const field = e.target;
   if (field.id === "search") {
     filters.search = field.value;
-    $("rows").innerHTML = overviewTable(data, filters, local());
+    $("rows").innerHTML = page === 1 ? answerRows(data,filters) : overviewTable(data, filters, local());
     return;
   }
   if (
@@ -443,13 +456,21 @@ document.addEventListener("submit", async (e) => {
   submit.disabled = true;
   try {
     if (form.id === "login-form") {
-      const candidate = String(values.get("token")).trim();
+      const response = await fetch(baseUrl()+"/teacher/login",{
+        method:"POST",headers:{"Content-Type":"application/json"},credentials:"omit",redirect:"error",
+        body:JSON.stringify({username:String(values.get("username")).trim(),password:String(values.get("password"))}),
+        signal:AbortSignal.timeout(60000)
+      });
+      if (!response.ok) throw Error(response.status === 429 ? "Te veel pogingen. Probeer het over een minuut opnieuw." : response.status === 401 ? "Gebruikersnaam of wachtwoord klopt niet." : "Inloggen is mislukt. Probeer het opnieuw.");
+      const {accessToken:candidate} = await response.json();
+      if (typeof candidate !== "string" || !candidate) throw Error("De server kon geen inlogsessie openen.");
       const incoming = serverData(
         await api("/teacher/sessions", "GET", undefined, candidate),
       );
-      if (!$("dialog").open) return;
       epoch++;
       token = candidate;
+      offline = false;
+      form.reset();
       data = incoming;
       selected = "";
       page = 0;

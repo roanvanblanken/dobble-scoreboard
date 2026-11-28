@@ -38,7 +38,18 @@
           >Dobble Scoreboard</strong
         ><span>Docentomgeving</span>
       </header>
-      <main class="panel" id="content" tabindex="-1">
+      <section class="panel login-panel" id="login-screen" aria-labelledby="login-heading">
+        <h1 id="login-heading">Inloggen als docent</h1>
+        <p>Bekijk de voortgang, antwoorden en resultaten van jullie workshop.</p>
+        <form id="login-form">
+          <label for="username">Gebruikersnaam<input id="username" name="username" autocomplete="username" required maxlength="100"></label>
+          <label for="password">Wachtwoord<input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+          <p id="form-status" role="status" aria-live="polite"></p>
+          <button class="primary" type="submit">Inloggen</button>
+        </form>
+        <button class="quiet" type="button" data-action="offline">Workshopbestand openen</button>
+      </section>
+      <main class="panel" id="content" tabindex="-1" hidden>
         <nav id="main-nav" class="main-nav" aria-label="Dashboard"></nav>
         <section id="view" aria-label="Werkruimte"></section>
         <footer>
