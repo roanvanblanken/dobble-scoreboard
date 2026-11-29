@@ -14,6 +14,7 @@ import {
 } from "./data.js";
 import { detail } from "./detail.js";
 import {answerCell} from "./answers.js";
+import {watchChanges} from "./live.js";
 import {
   leaderboard,
   management,
@@ -35,6 +36,7 @@ const filters = newFilters();
 const pages = ["Groepjes", "Antwoorden", "Agentvergelijking", "Beheer"];
 let offline = false;
 let answerSheet = "ordering";
+let pupilId='',stopLive=()=>{},livePending=false;
 let localData = emptyData(),
   data = localData,
   token = "",
@@ -69,7 +71,7 @@ function render(focus = false) {
     .join("");
   const s = group();
   $("view").innerHTML = s
-    ? detail(s, grade(), tab, pair, data.models, local())
+    ? detail(s, grade(), tab, pair, data.models, local(),pupilId)
     : page === 0
       ? overview(data, filters, local())
       : page === 1
@@ -170,20 +172,56 @@ function stamp() {
     })
   );
 }
-async function refresh(manual = false) {
+function renderIncoming(){
+  if(selected){
+    const s=group();if(!s)return;
+    const temporary=document.createElement('div');temporary.innerHTML=detail(s,grade(),tab,pair,data.models,local(),pupilId);
+    for(const attribute of ['data-live-answer','data-live-check','data-live-stats','data-live-extra','data-team-live']){
+      for(const target of $('view').querySelectorAll('['+attribute+']')){
+        const source=[...temporary.querySelectorAll('['+attribute+']')].find(node=>node.getAttribute(attribute)===target.getAttribute(attribute));
+        if(source)target.innerHTML=source.innerHTML;
+      }
+    }
+    const picker=$('pupil-work'),fresh=temporary.querySelector('#pupil-work');
+    if(picker && fresh && picker!==document.activeElement)picker.innerHTML=fresh.innerHTML;
+    const progress=$('view').querySelector('.group-progress'),freshProgress=temporary.querySelector('.group-progress');
+    if(progress && freshProgress)progress.innerHTML=freshProgress.innerHTML;
+  }else if($('rows')){
+    const container=$('rows').querySelector('.answer-grid-scroll,.group-list');
+    const scroll=container?{left:container.scrollLeft,top:container.scrollTop}:null;
+    const focused=document.activeElement?.closest('.answer-cell');
+    const focus=focused?{session:focused.dataset.answerSession,member:focused.dataset.answerMember,key:focused.dataset.answerKey}:null;
+    $('rows').innerHTML=page===1?answerRows(data,filters,answerSheet):overviewTable(data,filters,local());
+    const replacement=$('rows').querySelector('.answer-grid-scroll,.group-list');
+    if(replacement && scroll){replacement.scrollLeft=scroll.left;replacement.scrollTop=scroll.top}
+    if(focus)[...$('rows').querySelectorAll('.answer-cell')].find(cell=>cell.dataset.answerSession===focus.session && cell.dataset.answerMember===focus.member && cell.dataset.answerKey===focus.key)?.focus({preventScroll:true});
+    if(page===0){
+      const temporary=document.createElement('div');temporary.innerHTML=overview(data,filters,local());
+      const metrics=$('view').querySelector('.metrics');if(metrics)metrics.innerHTML=temporary.querySelector('.metrics').innerHTML;
+    }
+  }else if(!drafts.size && !$('dialog').open)render();
+  const modal=$('dialog').querySelector('[data-dialog-session]');
+  if(modal){
+    const parent=data.sessions.find(session=>session.id===modal.dataset.dialogSession);
+    const session=parent?.team?.members.find(member=>member.id===modal.dataset.dialogMember)?.session||parent;
+    if(session)modal.textContent=answerCell(session,modal.dataset.dialogKey)?.answer||'Nog geen antwoord.';
+  }
+  $('source').textContent='Verbonden met schoolopslag · '+lastRead;
+}
+async function refresh(manual = false,live = false) {
   const editing = document.activeElement?.matches("input, select, textarea");
   if (
     local() ||
     loading ||
     busy ||
-    (!manual &&
+    (!manual && document.hidden) ||
+    (!manual && !live &&
       (document.hidden ||
         $("dialog").open ||
         drafts.size ||
         selected ||
         editing))
-  )
-    return;
+  ) {if(live && !local())livePending=true;return}
   loading = true;
   const expected = epoch,
     expectedToken = token;
@@ -192,7 +230,7 @@ async function refresh(manual = false) {
     if (expected !== epoch || expectedToken !== token) return;
     data = incoming;
     lastRead = stamp();
-    render();
+    if(live)renderIncoming();else render();
     if (manual) notice("De sessielijst is bijgewerkt.");
   } catch (e) {
     if (expected === epoch)
@@ -286,7 +324,7 @@ async function action(key) {
   if (key === "logout") {
     if (!guardedLeave()) return;
     try { await api("/teacher/logout","POST",{}); } catch {}
-    epoch++;
+    stopLive();epoch++;
     token = "";
     offline = false;
     data = localData;
@@ -363,14 +401,18 @@ document.addEventListener("click", async (event) => {
       render();
       $("view").querySelector('[data-sheet="'+answerSheet+'"]').focus({preventScroll:true});
     } else if(button.dataset.answerSession) {
-      const session=data.sessions.find(s=>s.id===button.dataset.answerSession);
+      const parent=data.sessions.find(s=>s.id===button.dataset.answerSession);
+      const member=parent?.team?.members.find(item=>item.id===button.dataset.answerMember);
+      const session=member?.session||parent;
       if(!session)return;
       const cell=answerCell(session,button.dataset.answerKey);
       if(!cell)return;
       const model=cell.modelKey && data.models[cell.modelKey];
-      openDialog(names(session),'<h3>'+h(cell.question)+'</h3><p class="wrap cell-full-answer">'+h(cell.answer || "Nog geen antwoord.")+'</p>'+(model?'<div class="model-answer"><h4>Modelantwoord</h4><p class="wrap">'+h(model)+'</p></div>':'')+'<div class="actions"><button type="button" data-review-group="'+h(session.id)+'" data-review-tab="'+cell.tab+'">Groepje nakijken</button><button type="button" class="primary" data-action="close">Sluiten</button></div>');
+      openDialog(names(session),'<h3>'+h(cell.question)+'</h3><p class="wrap cell-full-answer">'+h(cell.answer || "Nog geen antwoord.")+'</p>'+(model?'<div class="model-answer"><h4>Modelantwoord</h4><p class="wrap">'+h(model)+'</p></div>':'')+'<div class="actions"><button type="button" data-review-group="'+h(parent.id)+'" data-review-member="'+h(member?.id||'')+'" data-review-tab="'+cell.tab+'">Groepje nakijken</button><button type="button" class="primary" data-action="close">Sluiten</button></div>');
+      Object.assign($('dialog').querySelector('.cell-full-answer').dataset,{dialogSession:parent.id,dialogMember:member?.id||'',dialogKey:button.dataset.answerKey});
     } else if(button.dataset.reviewGroup) {
       selected=button.dataset.reviewGroup;
+      pupilId=button.dataset.reviewMember||'';
       tab=Number(button.dataset.reviewTab);
       pair=[];
       $("dialog").close();
@@ -396,6 +438,7 @@ document.addEventListener("click", async (event) => {
         ?.focus();
     } else if (button.dataset.group) {
       selected = button.dataset.group;
+      pupilId='';
       if(page!==1)page=0;
       tab = 0;
       pair = [];
@@ -454,6 +497,7 @@ document.addEventListener("keydown",event=>{
 });
 document.addEventListener("change", (e) => {
   const el = e.target;
+  if(el.id==='pupil-work'){pupilId=el.value;render();$('pupil-work').focus({preventScroll:true});return}
   if(el.id==="group-sort"){
     filters.col=Number(el.value);
     render();
@@ -507,6 +551,7 @@ document.addEventListener("submit", async (e) => {
       );
       epoch++;
       token = candidate;
+      stopLive();stopLive=watchChanges(baseUrl(),candidate,()=>refresh(false,true));
       offline = false;
       form.reset();
       data = incoming;
@@ -606,5 +651,6 @@ window.addEventListener("beforeunload", (e) => {
     e.returnValue = "";
   }
 });
-setInterval(() => refresh(), 60_000);
+setInterval(()=>{if(livePending && !busy && !loading){livePending=false;refresh(false,true)}},500);
+setInterval(() => refresh(false,true), 10000);
 render();

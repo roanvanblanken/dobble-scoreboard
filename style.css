@@ -15,6 +15,12 @@
   --pale: #f3f8fc;
   --accent: #2468a8;
 }
+.team-summary{padding:14px 16px;background:#eef5fc;border:1px solid #d3e2ef;border-radius:12px;margin:16px 0}
+.team-summary ul{list-style:none;display:grid;gap:8px;padding:0}
+.team-summary li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+.team-summary li span{font-size:13px;color:#47627d}
+.pupil-picker{display:grid;gap:6px;max-width:420px;margin:18px 0}
+.sheet-name+small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:#47627d}
 * {
   box-sizing: border-box;
 }

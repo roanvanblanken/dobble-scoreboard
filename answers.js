@@ -48,10 +48,12 @@ export const worksheets = [
     })),
   },
   {
+    id:"mini",label:"Mini-Dobble",columns:[math("miniTotal","Totaal aantal kaarten",180)],
+  },
+  {
     id: "formula",
-    label: "Totaal & formule",
+    label: "Formule",
     columns: [
-      math("miniTotal", "Mini-Dobble", 120),
       math("groups", "Groepen bij S", 120),
       math("perGroup", "Kaarten per groep", 130),
       math("formula", "Bovengrens N", 180),
@@ -172,12 +174,15 @@ export function answerTabs(selected) {
 }
 
 export function answerGrid(groups, sheet) {
+  const individual=["ordering","group","trials","mini"].includes(sheet);
+  groups=groups.flatMap(session=>individual && session.team?
+    session.team.members.filter(member=>member.session).map(member=>({...member.session,names:[member.name],parentGroupId:session.id,memberId:member.id,teamLabel:session.team.label})):[session]);
   if (!groups.length)
     return '<p class="blank">Er zijn geen groepjes voor deze selectie.</p>';
   const columns = columnsFor(groups, sheet);
   const minimum = 280 + columns.reduce((sum, column) => sum + column.width, 0);
   const heading =
-    '<thead><tr><th scope="col" class="sheet-group">Groepje</th><th scope="col">Voortgang</th>' +
+    '<thead><tr><th scope="col" class="sheet-group">'+(individual?'Leerling / groepje':'Groepje')+'</th><th scope="col">Voortgang</th>' +
     columns
       .map((column) => '<th scope="col">' + h(column.label) + "</th>")
       .join("") +
@@ -192,8 +197,8 @@ export function answerGrid(groups, sheet) {
             '<td><button type="button" class="answer-cell ' +
             (!cell.answer ? "empty-cell" : "") +
             '" data-answer-session="' +
-            h(session.id) +
-            '" data-answer-key="' +
+            h(session.parentGroupId||session.id) +
+            '" data-answer-member="'+h(session.memberId||'')+'" data-answer-key="' +
             column.key +
             '" aria-label="' +
             h(names(session)) +
@@ -207,10 +212,10 @@ export function answerGrid(groups, sheet) {
         .join("");
       return (
         '<tr><th scope="row" class="sheet-group"><button type="button" class="sheet-name" data-group="' +
-        h(session.id) +
+        h(session.parentGroupId||session.id) +
         '"><span>' +
         h(names(session)) +
-        '</span></button></th><td class="sheet-progress"><progress max="100" value="' +
+        '</span></button>'+(session.teamLabel?'<small>'+h(session.teamLabel)+'</small>':'')+'</th><td class="sheet-progress"><progress max="100" value="' +
         progress(session) +
         '" aria-label="Voortgang van ' +
         h(names(session)) +
@@ -235,6 +240,6 @@ export function answerGrid(groups, sheet) {
     rows +
     '</tbody></table></div><p class="sheet-caption">' +
     groups.length +
-    " groepje(s). Open een cel voor het volledige antwoord.</p>"
+    (individual?" leerling(en) / groepje(s). ":" groepje(s). ")+"Open een cel voor het volledige antwoord.</p>"
   );
 }

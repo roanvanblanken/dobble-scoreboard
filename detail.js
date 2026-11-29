@@ -90,7 +90,7 @@ function config(math) {
     ["Aantal symbolen in het rekenvoorbeeld", math.example],
   ])}</details>`;
 }
-function mathematics(s, g, models, local) {
+function mathematics(s, g, models, local, scope={}) {
   const m = obj(s.math);
   const symbol = (id) => m.symbolNames?.[id] ?? String(id);
   const shownHints = (i) => {
@@ -125,13 +125,13 @@ function mathematics(s, g, models, local) {
           .join("")}</details>`
       : "";
   };
-  const extraKeys=Object.keys(obj(m.answers)).filter(key=>key==="startGroups" || key.startsWith("trial"));
+  const extraKeys=scope.shared?[]:Object.keys(obj(m.answers)).filter(key=>key==="startGroups" || key.startsWith("trial"));
   const extraAnswers=extraKeys.length?'<section><h3>Startkaart en onderzochte keuzes</h3>'+facts(extraKeys.map(key=>[m.questions?.[key] || key,mathResponse(m,key)]))+'<p class="small">'+(m.startAttempts || 0)+' controles bij de startkaart · '+(m.startHints || 0)+' hints</p>'+list(m.startHintTexts).slice(0,m.startHints || 0).map(hint=>'<p class="small">'+text(hint)+'</p>').join('')+'</section>':'';
   const adaptive=list(m.adaptiveHints).length?'<details><summary>Hints bij het totale aantal kaarten</summary>'+list(m.adaptiveHints).map(hint=>'<p>Bij antwoord '+text(hint.answer)+'. '+text(hint.text)+'</p>').join('')+'</details>':'';
-  return `<h2>Wiskundige opdrachten</h2>${config(m)}${extraAnswers}${adaptive}${assignments
+  return `<h2>${scope.prefix?'Zelfstandige antwoorden van '+h(names(s)):scope.shared?'Samenwerkdeel':'Wiskundige opdrachten'}</h2>${config(m)}${extraAnswers}${adaptive}${assignments
     .map(
-      ([title, keys], i) =>
-        `<section><div class="section-head"><h3>${h(title)}</h3><span class="meta">${nfmt(m.attempts?.[i] ?? 0)} pogingen · ${nfmt(m.hints?.[i] ?? 0)} hints · ${m.passed?.[i] ? "Afgerond" : "Open"}</span></div>${shownHints(i)}${pastAttempts(i)}${keys
+      ([title, keys], i) => (scope.shared && i!==3) || (scope.prefix && i===3)?'':
+        `<section><div class="section-head"><h3>${h(title)}</h3><span class="meta" data-live-stats="${h(s.id+':'+i)}">${nfmt(m.attempts?.[i] ?? 0)} pogingen · ${nfmt(m.hints?.[i] ?? 0)} hints · ${m.passed?.[i] ? "Afgerond" : "Open"}</span></div>${shownHints(i)}${pastAttempts(i)}${keys
           .map((k) => {
             const response =
               k === "sort"
@@ -152,8 +152,9 @@ function mathematics(s, g, models, local) {
                 : m.checks?.[k] === false
                   ? "Automatische controle vraagt verbetering"
                   : "Nog geen automatische controle";
-            return `<article class="answer"><h4>${h(m.questions?.[k] || k)}</h4><p class="response">${text(response || "Nog geen antwoord.")}</p><p class="small muted">${h(check)}</p>${models[k] ? `<div class="model-answer"><h4>Modelantwoord</h4><p class="wrap">${text(models[k])}</p></div>` : ""}
-      <div class="section-stack">${answerKeysOpen.has(k) ? gradeField("mathLevels", k, "Beoordeling van de redenering", g.mathLevels[k], "level") : ""}${gradeField("mathFeedback", k, "Feedback bij deze vraag", g.mathFeedback[k])}</div></article>`;
+            const gradeKey=(scope.prefix||'')+k;
+            return `<article class="answer"><h4>${h(m.questions?.[k] || k)}</h4><p class="response" data-live-answer="${h(s.id+':'+k)}">${text(response || "Nog geen antwoord.")}</p><p class="small muted" data-live-check="${h(s.id+':'+k)}">${h(check)}</p>${models[k] ? `<div class="model-answer"><h4>Modelantwoord</h4><p class="wrap">${text(models[k])}</p></div>` : ""}
+      <div class="section-stack">${answerKeysOpen.has(k) ? gradeField("mathLevels", gradeKey, "Beoordeling van de redenering", g.mathLevels[gradeKey], "level") : ""}${gradeField("mathFeedback", gradeKey, "Feedback bij deze vraag", g.mathFeedback[gradeKey])}</div></article>`;
           })
           .join("")}</section>`,
     )
@@ -249,10 +250,13 @@ export const detailTabs = [
   "Reflectie",
   "Beoordeling",
 ];
-export function detail(s, g, tab, pair, models, local) {
+export function detail(s, g, tab, pair, models, local, pupilId='') {
+  const pupil=s.team?.members.find(member=>member.id===pupilId && member.session);
+  const teamInfo=s.team?'<section class="team-summary" data-team-live><strong>'+h(s.team.phase==='together'?'Samen op het scherm van '+s.team.leaderName:'Eerst zelfstandig, daarna samen')+'</strong><ul>'+s.team.members.map(member=>'<li>'+h(member.name)+' <span>'+(!member.session?'Nog niet aangemeld':member.ready?'Zelfstandig deel klaar':'Nog zelfstandig bezig')+'</span></li>').join('')+'</ul></section>':'';
+  const pupilSelect=s.team?'<label class="pupil-picker">Antwoorden bekijken<select id="pupil-work">'+options([['','Gezamenlijk werk'],...s.team.members.filter(member=>member.session).map(member=>[member.id,member.name+' · zelfstandig'])],pupilId)+'</select></label>':'';
   const sections = [
-    () => summary(s, g),
-    () => mathematics(s, g, models, local),
+    () => teamInfo+summary(s, g),
+    () => pupilSelect+mathematics(pupil?.session||s,g,models,local,s.team?(pupil?{prefix:pupil.id+'_'}:{shared:true}):{}),
     () => informatics(s, pair),
     () => reflection(s, g, local),
     () => grading(g, local),

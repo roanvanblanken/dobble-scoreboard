@@ -1,5 +1,9 @@
 # Dobble Scoreboard
 
+Groepjes die op aparte leerlingapparaten beginnen verschijnen als één groepje. De werkbladen Ordenen, Groepsgrootte, Keuzes kaart A en Mini-Dobble tonen per leerling een rij. Formule, Bewijs en Reflectie tonen het gezamenlijke werk. Onder Wiskunde selecteert de docent een leerling of het gezamenlijke deel. Individuele feedback krijgt een eigen sleutel en blijft gekoppeld aan die leerling.
+
+Na een antwoordcontrole verschijnt de bevestigde opslag via live-wijzigingssignalen. Een controle iedere tien seconden vangt een onderbroken verbinding op. Bij verversen blijven zoekfilters, tabelscroll en getypte beoordelingen behouden. Een tijdelijk testgroepje verwijderen ruimt ook de bijbehorende individuele testsessies op.
+
 Dit is de docentomgeving bij de Dobble Workshop voor 6 vwo. De site werkt met gewone HTML, CSS en JavaScript. Je kunt de map als afzonderlijke repository publiceren.
 
 ## Lokaal openen
