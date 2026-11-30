@@ -56,9 +56,22 @@
     big: "Gewonnen met minstens 3 grote afbeeldingen",
     game: "Hele potje gewonnen",
   };
-  function tasks(members) {
+  function experiments(flow = {}) {
+    if (
+      Array.isArray(flow.plan) &&
+      flow.plan.length &&
+      flow.plan.every((e) => [1, 2, 3].includes(e))
+    )
+      return [...flow.plan];
+    return flow.experiment === 1 &&
+      String(flow.phase || "").startsWith("experiment-")
+      ? [1, 3]
+      : [2, 3];
+  }
+  function tasks(members, plan = [1, 2, 3]) {
     const out = [];
     for (let e = 1; e <= 3; e++) {
+      if (!plan.includes(e)) continue;
       const vs =
         e === 1
           ? ["reference", "remove", "add"]
@@ -306,6 +319,7 @@
     variants,
     names,
     tasks,
+    experiments,
     configuration,
     validateParameters,
     validateRun,

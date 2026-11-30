@@ -231,13 +231,13 @@ export function research(s, local) {
       )
       .join("") +
     "</tbody></table></div>" +
-    [1, 2, 3]
+    P.experiments(f)
       .map(
         (e) =>
           "<details " +
           (e === f.experiment ? "open" : "") +
-          "><summary>Experiment " +
-          e +
+          "><summary>Onderzoek " +
+          (P.experiments(f).indexOf(e) + 1) +
           ": " +
           h(P.titles[e]) +
           '</summary><div class="experiment-columns">' +
