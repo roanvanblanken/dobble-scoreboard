@@ -292,6 +292,73 @@ export function research(s, local) {
           "</details>",
       )
       .join("") +
+    '<section class="box" data-learning-evidence><h2>Eigen ontwerpen en strategieonderzoek</h2>' +
+    members(s)
+      .map(
+        (m) =>
+          "<article><h3>" +
+          h(m.name) +
+          "</h3>" +
+          list(m.session.runs)
+            .filter((r) => r.taskId === "own-design")
+            .map(
+              (r) =>
+                "<p>Eigen ontwerp: " +
+                pct(r.evaluation.rate) +
+                " gewonnen, " +
+                nfmt(r.evaluation.avgSteps) +
+                " zoekstappen. Willekeurige bot: " +
+                pct(r.baseline.rate) +
+                ".</p><p>" +
+                h(
+                  r.params.rules
+                    .filter((x) => x.enabled !== false)
+                    .map((x) => (x.label || P.names[x.id]) + ": " + x.points)
+                    .join("; "),
+                ) +
+                "</p><p>Verwachting: " +
+                h(r.prediction) +
+                "</p><table><caption>Zoekstrategieën bij de evaluatie</caption><tbody>" +
+                [
+                  "Groot eerst",
+                  "Klein eerst",
+                  "Links naar rechts",
+                  "Zeldzaam eerst",
+                  "Bekend eerst",
+                  "Willekeurig",
+                ]
+                  .map(
+                    (name, i) =>
+                      "<tr><th>" +
+                      name +
+                      "</th><td>" +
+                      pct(r.evaluation.choices?.[i]) +
+                      "</td></tr>",
+                  )
+                  .join("") +
+                "</tbody></table>",
+            )
+            .join("") +
+          "<p>Verklaring bij hetzelfde kaartenpaar: " +
+          h(m.session.research?.strategyStudy?.answer || "Nog niet bewaard") +
+          "</p></article>",
+      )
+      .join("") +
+    (f.reflection
+      ? "<h3>Gezamenlijke eindreflectie</h3><ol>" +
+        f.reflection.answers
+          .map(
+            (a, i) =>
+              "<li><strong>" +
+              h(f.reflection.questions?.[i] || "Reflectievraag " + (i + 1)) +
+              "</strong><p>" +
+              h(a) +
+              "</p></li>",
+          )
+          .join("") +
+        "</ol>"
+      : "") +
+    "</section>" +
     "<details><summary>Alle trainingspogingen</summary>" +
     members(s)
       .map(
