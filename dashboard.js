@@ -13,8 +13,8 @@ import {
   validateSession,
 } from "./data.js";
 import { detail } from "./detail.js";
-import {answerCell} from "./answers.js";
-import {watchChanges} from "./live.js";
+import { answerCell } from "./answers.js";
+import { watchChanges } from "./live.js";
 import {
   leaderboard,
   management,
@@ -36,7 +36,9 @@ const filters = newFilters();
 const pages = ["Groepjes", "Antwoorden", "Agentvergelijking", "Beheer"];
 let offline = false;
 let answerSheet = "ordering";
-let pupilId='',stopLive=()=>{},livePending=false;
+let pupilId = "",
+  stopLive = () => {},
+  livePending = false;
 let localData = emptyData(),
   data = localData,
   token = "",
@@ -51,6 +53,7 @@ let lastRead = "",
   busy = false,
   epoch = 0;
 const drafts = new Map();
+let lifecycleRequest = null;
 const local = () => !token;
 const group = () => data.sessions.find((s) => s.id === selected);
 const grade = () =>
@@ -71,7 +74,7 @@ function render(focus = false) {
     .join("");
   const s = group();
   $("view").innerHTML = s
-    ? detail(s, grade(), tab, pair, data.models, local(),pupilId)
+    ? detail(s, grade(), tab, pair, data.models, local(), pupilId)
     : page === 0
       ? overview(data, filters, local())
       : page === 1
@@ -82,11 +85,11 @@ function render(focus = false) {
   $("source").textContent = local()
     ? "Lokale bestanden op dit apparaat"
     : "Verbonden met schoolopslag · " + lastRead;
-  $("connection").textContent = local()
-    ? "Inloggen als docent"
-    : "Uitloggen";
+  $("connection").textContent = local() ? "Inloggen als docent" : "Uitloggen";
   $("connection").dataset.action = local() ? "login" : "logout";
-  if(s && page===1)$("view").querySelector('[data-action="back"]').textContent="Terug naar antwoorden";
+  if (s && page === 1)
+    $("view").querySelector('[data-action="back"]').textContent =
+      "Terug naar antwoorden";
   if (focus) $("view").querySelector("h1")?.focus();
 }
 function openDialog(title, body) {
@@ -172,56 +175,142 @@ function stamp() {
     })
   );
 }
-function renderIncoming(){
-  if(selected){
-    const s=group();if(!s)return;
-    const temporary=document.createElement('div');temporary.innerHTML=detail(s,grade(),tab,pair,data.models,local(),pupilId);
-    for(const attribute of ['data-live-answer','data-live-check','data-live-stats','data-live-extra','data-team-live']){
-      for(const target of $('view').querySelectorAll('['+attribute+']')){
-        const source=[...temporary.querySelectorAll('['+attribute+']')].find(node=>node.getAttribute(attribute)===target.getAttribute(attribute));
-        if(source)target.innerHTML=source.innerHTML;
+function renderIncoming() {
+  if (selected && !group()) {
+    drafts.delete(selected);
+    selected = "";
+    pupilId = "";
+    render(true);
+    return;
+  }
+  if (selected) {
+    const s = group();
+    if (!s) return;
+    const temporary = document.createElement("div");
+    temporary.innerHTML = detail(
+      s,
+      grade(),
+      tab,
+      pair,
+      data.models,
+      local(),
+      pupilId,
+    );
+    for (const attribute of [
+      "data-live-answer",
+      "data-live-check",
+      "data-live-stats",
+      "data-live-extra",
+      "data-team-live",
+      "data-lifecycle-live",
+    ]) {
+      for (const target of $("view").querySelectorAll("[" + attribute + "]")) {
+        const source = [
+          ...temporary.querySelectorAll("[" + attribute + "]"),
+        ].find(
+          (node) =>
+            node.getAttribute(attribute) === target.getAttribute(attribute),
+        );
+        if (source) target.innerHTML = source.innerHTML;
       }
     }
-    const picker=$('pupil-work'),fresh=temporary.querySelector('#pupil-work');
-    if(picker && fresh && picker!==document.activeElement)picker.innerHTML=fresh.innerHTML;
-    const progress=$('view').querySelector('.group-progress'),freshProgress=temporary.querySelector('.group-progress');
-    if(progress && freshProgress)progress.innerHTML=freshProgress.innerHTML;
-  }else if($('rows')){
-    const container=$('rows').querySelector('.answer-grid-scroll,.group-list');
-    const scroll=container?{left:container.scrollLeft,top:container.scrollTop}:null;
-    const focused=document.activeElement?.closest('.answer-cell');
-    const focus=focused?{session:focused.dataset.answerSession,member:focused.dataset.answerMember,key:focused.dataset.answerKey}:null;
-    $('rows').innerHTML=page===1?answerRows(data,filters,answerSheet):overviewTable(data,filters,local());
-    const replacement=$('rows').querySelector('.answer-grid-scroll,.group-list');
-    if(replacement && scroll){replacement.scrollLeft=scroll.left;replacement.scrollTop=scroll.top}
-    if(focus)[...$('rows').querySelectorAll('.answer-cell')].find(cell=>cell.dataset.answerSession===focus.session && cell.dataset.answerMember===focus.member && cell.dataset.answerKey===focus.key)?.focus({preventScroll:true});
-    if(page===0){
-      const temporary=document.createElement('div');temporary.innerHTML=overview(data,filters,local());
-      const metrics=$('view').querySelector('.metrics');if(metrics)metrics.innerHTML=temporary.querySelector('.metrics').innerHTML;
+    for (const attribute of ["data-research-live", "data-analytics-live"]) {
+      const target = $("view").querySelector("[" + attribute + "]"),
+        source = temporary.querySelector("[" + attribute + "]");
+      if (target && source && !target.contains(document.activeElement)) {
+        const opened = [...target.querySelectorAll("details")].map(
+          (d) => d.open,
+        );
+        target.innerHTML = source.innerHTML;
+        target
+          .querySelectorAll("details")
+          .forEach((d, i) => (d.open = opened[i] ?? d.open));
+      }
     }
-  }else if(!drafts.size && !$('dialog').open)render();
-  const modal=$('dialog').querySelector('[data-dialog-session]');
-  if(modal){
-    const parent=data.sessions.find(session=>session.id===modal.dataset.dialogSession);
-    const session=parent?.team?.members.find(member=>member.id===modal.dataset.dialogMember)?.session||parent;
-    if(session)modal.textContent=answerCell(session,modal.dataset.dialogKey)?.answer||'Nog geen antwoord.';
+    const picker = $("pupil-work"),
+      fresh = temporary.querySelector("#pupil-work");
+    if (picker && fresh && picker !== document.activeElement)
+      picker.innerHTML = fresh.innerHTML;
+    const progress = $("view").querySelector(".group-progress"),
+      freshProgress = temporary.querySelector(".group-progress");
+    if (progress && freshProgress) progress.innerHTML = freshProgress.innerHTML;
+  } else if ($("rows")) {
+    const container = $("rows").querySelector(
+      ".answer-grid-scroll,.group-list",
+    );
+    const scroll = container
+      ? { left: container.scrollLeft, top: container.scrollTop }
+      : null;
+    const focused = document.activeElement?.closest(".answer-cell");
+    const focus = focused
+      ? {
+          session: focused.dataset.answerSession,
+          member: focused.dataset.answerMember,
+          key: focused.dataset.answerKey,
+        }
+      : null;
+    $("rows").innerHTML =
+      page === 1
+        ? answerRows(data, filters, answerSheet)
+        : overviewTable(data, filters, local());
+    const replacement = $("rows").querySelector(
+      ".answer-grid-scroll,.group-list",
+    );
+    if (replacement && scroll) {
+      replacement.scrollLeft = scroll.left;
+      replacement.scrollTop = scroll.top;
+    }
+    if (focus)
+      [...$("rows").querySelectorAll(".answer-cell")]
+        .find(
+          (cell) =>
+            cell.dataset.answerSession === focus.session &&
+            cell.dataset.answerMember === focus.member &&
+            cell.dataset.answerKey === focus.key,
+        )
+        ?.focus({ preventScroll: true });
+    if (page === 0) {
+      const temporary = document.createElement("div");
+      temporary.innerHTML = overview(data, filters, local());
+      const metrics = $("view").querySelector(".metrics");
+      if (metrics)
+        metrics.innerHTML = temporary.querySelector(".metrics").innerHTML;
+    }
+  } else if (!drafts.size && !$("dialog").open) render();
+  const modal = $("dialog").querySelector("[data-dialog-session]");
+  if (modal) {
+    const parent = data.sessions.find(
+      (session) => session.id === modal.dataset.dialogSession,
+    );
+    const session =
+      parent?.team?.members.find(
+        (member) => member.id === modal.dataset.dialogMember,
+      )?.session || parent;
+    if (session)
+      modal.textContent =
+        answerCell(session, modal.dataset.dialogKey)?.answer ||
+        "Nog geen antwoord.";
   }
-  $('source').textContent='Verbonden met schoolopslag · '+lastRead;
+  $("source").textContent = "Verbonden met schoolopslag · " + lastRead;
 }
-async function refresh(manual = false,live = false) {
+async function refresh(manual = false, live = false) {
   const editing = document.activeElement?.matches("input, select, textarea");
   if (
     local() ||
     loading ||
     busy ||
     (!manual && document.hidden) ||
-    (!manual && !live &&
+    (!manual &&
+      !live &&
       (document.hidden ||
         $("dialog").open ||
         drafts.size ||
         selected ||
         editing))
-  ) {if(live && !local())livePending=true;return}
+  ) {
+    if (live && !local()) livePending = true;
+    return;
+  }
   loading = true;
   const expected = epoch,
     expectedToken = token;
@@ -230,7 +319,8 @@ async function refresh(manual = false,live = false) {
     if (expected !== epoch || expectedToken !== token) return;
     data = incoming;
     lastRead = stamp();
-    if(live)renderIncoming();else render();
+    if (live) renderIncoming();
+    else render();
     if (manual) notice("De sessielijst is bijgewerkt.");
   } catch (e) {
     if (expected === epoch)
@@ -266,10 +356,155 @@ function guardedLeave() {
     "Er zijn nog niet bewaarde beoordelingen. Wil je deze wijzigingen achterlaten?",
   );
 }
-async function action(key) {
+async function applyLifecycle(request) {
+  busy = true;
+  epoch++;
+  try {
+    await api("/teacher/lifecycle", "POST", request);
+    data = serverData(await api("/teacher/sessions"));
+    lastRead = stamp();
+    if (request.action === "delete") {
+      for (const id of drafts.keys())
+        if (!data.sessions.some((s) => s.id === id)) drafts.delete(id);
+      if (selected && !data.sessions.some((s) => s.id === selected)) {
+        selected = "";
+        pupilId = "";
+      }
+    }
+    $("dialog").close();
+    render();
+  } finally {
+    busy = false;
+  }
+  notice(
+    request.action === "delete"
+      ? "Groepjes en bijbehorende gegevens verwijderd. De leerlingen beginnen opnieuw."
+      : request.action === "close"
+        ? "Afgesloten. Antwoorden en de werkelijk behaalde voortgang blijven bewaard."
+        : request.scope === "round"
+          ? "De ronde staat weer open voor nieuwe starts. Heropen de gewenste groepjes om bestaand werk te hervatten."
+          : "Heropend. De opgeslagen voortgang is behouden.",
+  );
+}
+async function action(key, button) {
   const s = group();
+  if (
+    key === "request-close" ||
+    key === "request-reopen" ||
+    key === "request-reset"
+  ) {
+    if (local()) return;
+    const target = data.sessions.find(
+        (x) => x.id === button.dataset.lifecycleTarget,
+      ),
+      scope = target
+        ? target.team
+          ? "group"
+          : "session"
+        : button.dataset.lifecycleScope || "all",
+      workshopId = button.dataset.lifecycleRound;
+    if (button.hasAttribute("data-lifecycle-target") && !target) {
+      notice("Dit groepje bestaat niet meer. Het overzicht wordt vernieuwd.");
+      await refresh(true);
+      return;
+    }
+    const request = {
+      action:
+        key === "request-reset"
+          ? "delete"
+          : key === "request-close"
+            ? "close"
+            : "reopen",
+      scope,
+      actionId: crypto.randomUUID(),
+      ...(target?.team
+        ? { groupId: target.team.id }
+        : target
+          ? { sessionId: target.id }
+          : { workshopId }),
+    };
+    if (request.action === "reopen") {
+      await applyLifecycle({ ...request, reason: "Heropend door de docent" });
+      return;
+    }
+    const affected = target
+        ? [target]
+        : data.sessions.filter(
+            (x) => scope === "all" || x.workshopId === workshopId,
+          ),
+      title = target
+        ? names(target)
+        : scope === "all"
+          ? "Alle workshops"
+          : "De volledige ronde " + workshopId;
+    lifecycleRequest = request;
+    if (request.action === "delete") {
+      openDialog(
+        title + " verwijderen en resetten",
+        "<p>Dit verwijdert de betrokken groepjes en leerlingpogingen, inclusief antwoorden, hints, trainingen, spelresultaten en beoordelingen. De gekoppelde leerlingen gaan automatisch naar een lege nieuwe poging zodra er verbinding is.</p><p><strong>" +
+          affected.length +
+          ' groepje(s) / losse poging(en)</strong></p><ul class="lifecycle-preview">' +
+          affected.map((x) => "<li>" + h(names(x)) + "</li>").join("") +
+          '</ul><p>Dit kan niet ongedaan worden gemaakt. Download eventueel eerst een JSON-back-up.</p><div class="actions"><button data-action="all-json">JSON-back-up downloaden</button></div><label>Typ VERWIJDER om te bevestigen<input id="reset-confirm" autocomplete="off" spellcheck="false"></label><p id="lifecycle-error" role="alert"></p><div class="actions"><button data-action="close" autofocus>Annuleren</button><button class="danger" data-action="confirm-lifecycle">Definitief verwijderen en resetten</button></div>',
+      );
+      return;
+    }
+    openDialog(
+      title + " afsluiten",
+      "<p>Leerlingen kunnen hierna geen wijzigingen meer opslaan. Hun antwoorden, trainingen, beoordelingen en huidige voortgang blijven beschikbaar.</p>" +
+        (scope === "all" || scope === "round"
+          ? "<p>Ook nieuwe starts in " +
+            (scope === "all" ? "de bestaande rondes" : "deze ronde") +
+            " worden geblokkeerd totdat je de ronde heropent.</p>"
+          : "") +
+        "<p><strong>" +
+        affected.length +
+        ' groepje(s) / losse poging(en)</strong></p><ul class="lifecycle-preview">' +
+        affected
+          .map(
+            (x) =>
+              "<li>" +
+              h(names(x)) +
+              " · " +
+              Math.round(x.progress || 0) +
+              "% · " +
+              h(x.stage) +
+              "</li>",
+          )
+          .join("") +
+        '</ul><label>Reden (optioneel)<textarea id="lifecycle-reason" maxlength="1000"></textarea></label><p id="lifecycle-error" role="alert"></p><div class="actions"><button data-action="close" autofocus>Terug</button><button class="primary" data-action="confirm-lifecycle">Afsluiten en werk bewaren</button></div>',
+    );
+    return;
+  }
+  if (key === "confirm-lifecycle" && lifecycleRequest && $("dialog").open) {
+    if (
+      lifecycleRequest.action === "delete" &&
+      $("reset-confirm")?.value.trim() !== "VERWIJDER"
+    ) {
+      $("lifecycle-error").textContent =
+        "Typ VERWIJDER om deze groepjes definitief te verwijderen.";
+      return;
+    }
+    try {
+      await applyLifecycle({
+        ...lifecycleRequest,
+        ...(lifecycleRequest.action === "delete"
+          ? { confirm: "VERWIJDER" }
+          : {}),
+        reason:
+          $("lifecycle-reason")?.value.trim() || "Afgesloten door de docent",
+      });
+    } catch (e) {
+      if ($("lifecycle-error")) $("lifecycle-error").textContent = e.message;
+      else throw e;
+    }
+    return;
+  }
   if (key === "offline") {
-    offline = true;render();$("files").click();return;
+    offline = true;
+    render();
+    $("files").click();
+    return;
   }
   if (key === "close") {
     $("dialog").close();
@@ -323,8 +558,11 @@ async function action(key) {
   }
   if (key === "logout") {
     if (!guardedLeave()) return;
-    try { await api("/teacher/logout","POST",{}); } catch {}
-    stopLive();epoch++;
+    try {
+      await api("/teacher/logout", "POST", {});
+    } catch {}
+    stopLive();
+    epoch++;
     token = "";
     offline = false;
     data = localData;
@@ -344,6 +582,29 @@ async function action(key) {
     return;
   }
   if (!s) return;
+  if (key.startsWith("research-") && !local() && s.team?.flow) {
+    const reason = $("group-action-reason").value.trim();
+    if (!reason) {
+      notice("Vul de reden voor deze docentactie in.");
+      return;
+    }
+    busy = true;
+    try {
+      await api("/teacher/groups/" + s.team.id + "/actions", "POST", {
+        action: key.slice(9),
+        actionId: crypto.randomUUID(),
+        groupRevision: s.team.revision,
+        studentId: $("group-action-pupil").value,
+        taskId: $("group-action-task").value,
+        reason,
+      });
+    } finally {
+      busy = false;
+    }
+    await refresh(true);
+    notice("De docentactie is opgeslagen in de groepsgeschiedenis.");
+    return;
+  }
   if (key === "delete" && !local() && s.isTest === true) {
     openDialog(
       "Testinzending verwijderen",
@@ -397,24 +658,53 @@ document.addEventListener("click", async (event) => {
   if (!button || button.disabled || busy) return;
   try {
     if (button.dataset.sheet) {
-      answerSheet=button.dataset.sheet;
+      answerSheet = button.dataset.sheet;
       render();
-      $("view").querySelector('[data-sheet="'+answerSheet+'"]').focus({preventScroll:true});
-    } else if(button.dataset.answerSession) {
-      const parent=data.sessions.find(s=>s.id===button.dataset.answerSession);
-      const member=parent?.team?.members.find(item=>item.id===button.dataset.answerMember);
-      const session=member?.session||parent;
-      if(!session)return;
-      const cell=answerCell(session,button.dataset.answerKey);
-      if(!cell)return;
-      const model=cell.modelKey && data.models[cell.modelKey];
-      openDialog(names(session),'<h3>'+h(cell.question)+'</h3><p class="wrap cell-full-answer">'+h(cell.answer || "Nog geen antwoord.")+'</p>'+(model?'<div class="model-answer"><h4>Modelantwoord</h4><p class="wrap">'+h(model)+'</p></div>':'')+'<div class="actions"><button type="button" data-review-group="'+h(parent.id)+'" data-review-member="'+h(member?.id||'')+'" data-review-tab="'+cell.tab+'">Groepje nakijken</button><button type="button" class="primary" data-action="close">Sluiten</button></div>');
-      Object.assign($('dialog').querySelector('.cell-full-answer').dataset,{dialogSession:parent.id,dialogMember:member?.id||'',dialogKey:button.dataset.answerKey});
-    } else if(button.dataset.reviewGroup) {
-      selected=button.dataset.reviewGroup;
-      pupilId=button.dataset.reviewMember||'';
-      tab=Number(button.dataset.reviewTab);
-      pair=[];
+      $("view")
+        .querySelector('[data-sheet="' + answerSheet + '"]')
+        .focus({ preventScroll: true });
+    } else if (button.dataset.answerSession) {
+      const parent = data.sessions.find(
+        (s) => s.id === button.dataset.answerSession,
+      );
+      const member = parent?.team?.members.find(
+        (item) => item.id === button.dataset.answerMember,
+      );
+      const session = member?.session || parent;
+      if (!session) return;
+      const cell = answerCell(session, button.dataset.answerKey);
+      if (!cell) return;
+      const model = cell.modelKey && data.models[cell.modelKey];
+      openDialog(
+        names(session),
+        "<h3>" +
+          h(cell.question) +
+          '</h3><p class="wrap cell-full-answer">' +
+          h(cell.answer || "Nog geen antwoord.") +
+          "</p>" +
+          (model
+            ? '<div class="model-answer"><h4>Modelantwoord</h4><p class="wrap">' +
+              h(model) +
+              "</p></div>"
+            : "") +
+          '<div class="actions"><button type="button" data-review-group="' +
+          h(parent.id) +
+          '" data-review-member="' +
+          h(member?.id || "") +
+          '" data-review-tab="' +
+          cell.tab +
+          '">Groepje nakijken</button><button type="button" class="primary" data-action="close">Sluiten</button></div>',
+      );
+      Object.assign($("dialog").querySelector(".cell-full-answer").dataset, {
+        dialogSession: parent.id,
+        dialogMember: member?.id || "",
+        dialogKey: button.dataset.answerKey,
+      });
+    } else if (button.dataset.reviewGroup) {
+      selected = button.dataset.reviewGroup;
+      pupilId = button.dataset.reviewMember || "";
+      tab = Number(button.dataset.reviewTab);
+      pair = [];
       $("dialog").close();
       render(true);
     } else if (button.dataset.page !== undefined) {
@@ -438,13 +728,14 @@ document.addEventListener("click", async (event) => {
         ?.focus();
     } else if (button.dataset.group) {
       selected = button.dataset.group;
-      pupilId='';
-      if(page!==1)page=0;
+      pupilId = "";
+      if (page !== 1) page = 0;
       tab = 0;
       pair = [];
       notice("");
       render(true);
-    } else if (button.dataset.action) await action(button.dataset.action);
+    } else if (button.dataset.action)
+      await action(button.dataset.action, button);
   } catch (e) {
     notice(e.message);
     if ($("dialog").open && button.dataset.action === "confirm-delete")
@@ -455,7 +746,10 @@ document.addEventListener("input", (e) => {
   const field = e.target;
   if (field.id === "search") {
     filters.search = field.value;
-    $("rows").innerHTML = page === 1 ? answerRows(data,filters,answerSheet) : overviewTable(data, filters, local());
+    $("rows").innerHTML =
+      page === 1
+        ? answerRows(data, filters, answerSheet)
+        : overviewTable(data, filters, local());
     return;
   }
   if (
@@ -482,24 +776,46 @@ document.addEventListener("input", (e) => {
   drafts.set(selected, g);
   notice("De beoordeling bevat onopgeslagen wijzigingen.");
 });
-document.addEventListener("keydown",event=>{
-  const cell=event.target.closest(".answer-cell");
-  if(!cell || !["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key))return;
-  const rows=[...cell.closest("tbody").rows];
-  const row=rows.indexOf(cell.closest("tr"));
-  const column=[...rows[row].querySelectorAll(".answer-cell")].indexOf(cell);
-  const nextRow=Math.max(0,Math.min(rows.length-1,row+(event.key==="ArrowDown"?1:event.key==="ArrowUp"?-1:0)));
-  const cells=[...rows[nextRow].querySelectorAll(".answer-cell")];
-  const nextColumn=Math.max(0,Math.min(cells.length-1,column+(event.key==="ArrowRight"?1:event.key==="ArrowLeft"?-1:0)));
+document.addEventListener("keydown", (event) => {
+  const cell = event.target.closest(".answer-cell");
+  if (
+    !cell ||
+    !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
+  )
+    return;
+  const rows = [...cell.closest("tbody").rows];
+  const row = rows.indexOf(cell.closest("tr"));
+  const column = [...rows[row].querySelectorAll(".answer-cell")].indexOf(cell);
+  const nextRow = Math.max(
+    0,
+    Math.min(
+      rows.length - 1,
+      row + (event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0),
+    ),
+  );
+  const cells = [...rows[nextRow].querySelectorAll(".answer-cell")];
+  const nextColumn = Math.max(
+    0,
+    Math.min(
+      cells.length - 1,
+      column +
+        (event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0),
+    ),
+  );
   event.preventDefault();
-  cells[nextColumn].focus({preventScroll:true});
-  cells[nextColumn].scrollIntoView({block:"nearest",inline:"nearest"});
+  cells[nextColumn].focus({ preventScroll: true });
+  cells[nextColumn].scrollIntoView({ block: "nearest", inline: "nearest" });
 });
 document.addEventListener("change", (e) => {
   const el = e.target;
-  if(el.id==='pupil-work'){pupilId=el.value;render();$('pupil-work').focus({preventScroll:true});return}
-  if(el.id==="group-sort"){
-    filters.col=Number(el.value);
+  if (el.id === "pupil-work") {
+    pupilId = el.value;
+    render();
+    $("pupil-work").focus({ preventScroll: true });
+    return;
+  }
+  if (el.id === "group-sort") {
+    filters.col = Number(el.value);
     render();
     $("group-sort").focus();
   }
@@ -538,20 +854,35 @@ document.addEventListener("submit", async (e) => {
   submit.disabled = true;
   try {
     if (form.id === "login-form") {
-      const response = await fetch(baseUrl()+"/teacher/login",{
-        method:"POST",headers:{"Content-Type":"application/json"},credentials:"omit",redirect:"error",
-        body:JSON.stringify({username:String(values.get("username")).trim(),password:String(values.get("password"))}),
-        signal:AbortSignal.timeout(60000)
+      const response = await fetch(baseUrl() + "/teacher/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "omit",
+        redirect: "error",
+        body: JSON.stringify({
+          username: String(values.get("username")).trim(),
+          password: String(values.get("password")),
+        }),
+        signal: AbortSignal.timeout(60000),
       });
-      if (!response.ok) throw Error(response.status === 429 ? "Te veel pogingen. Probeer het over een minuut opnieuw." : response.status === 401 ? "Gebruikersnaam of wachtwoord klopt niet." : "Inloggen is mislukt. Probeer het opnieuw.");
-      const {accessToken:candidate} = await response.json();
-      if (typeof candidate !== "string" || !candidate) throw Error("De server kon geen inlogsessie openen.");
+      if (!response.ok)
+        throw Error(
+          response.status === 429
+            ? "Te veel pogingen. Probeer het over een minuut opnieuw."
+            : response.status === 401
+              ? "Gebruikersnaam of wachtwoord klopt niet."
+              : "Inloggen is mislukt. Probeer het opnieuw.",
+        );
+      const { accessToken: candidate } = await response.json();
+      if (typeof candidate !== "string" || !candidate)
+        throw Error("De server kon geen inlogsessie openen.");
       const incoming = serverData(
         await api("/teacher/sessions", "GET", undefined, candidate),
       );
       epoch++;
       token = candidate;
-      stopLive();stopLive=watchChanges(baseUrl(),candidate,()=>refresh(false,true));
+      stopLive();
+      stopLive = watchChanges(baseUrl(), candidate, () => refresh(false, true));
       offline = false;
       form.reset();
       data = incoming;
@@ -651,6 +982,11 @@ window.addEventListener("beforeunload", (e) => {
     e.returnValue = "";
   }
 });
-setInterval(()=>{if(livePending && !busy && !loading){livePending=false;refresh(false,true)}},500);
-setInterval(() => refresh(false,true), 10000);
+setInterval(() => {
+  if (livePending && !busy && !loading) {
+    livePending = false;
+    refresh(false, true);
+  }
+}, 500);
+setInterval(() => refresh(false, true), 10000);
 render();

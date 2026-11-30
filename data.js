@@ -1,3 +1,4 @@
+import "./protocol.js";
 export const goals = {
   organize: "Kaarten ordenen en structureren",
   reason: "Logisch redeneren en bewijzen",
@@ -23,11 +24,30 @@ export const strategies = [
 ];
 export const assignments = [
   ["Orden de kaarten", ["sort", "whyGroup"]],
-  ["Onderzoek kaart A", ["groupSymbols", "outsideStart", "groupOverlap", "availableSymbols", "limit", "whyLimit"]],
+  [
+    "Onderzoek kaart A",
+    [
+      "groupSymbols",
+      "outsideStart",
+      "groupOverlap",
+      "availableSymbols",
+      "limit",
+      "whyLimit",
+    ],
+  ],
   ["Het mini-Dobble-spel", ["miniTotal"]],
   [
     "Bewijs de algemene stelling",
-    ["groups", "perGroup", "formula", "example", "proofGroups", "proofPerGroup", "proofTotal", "proof"],
+    [
+      "groups",
+      "perGroup",
+      "formula",
+      "example",
+      "proofGroups",
+      "proofPerGroup",
+      "proofTotal",
+      "proof",
+    ],
   ],
 ];
 export const emptyData = () => ({
@@ -36,11 +56,27 @@ export const emptyData = () => ({
   rounds: [],
   models: {},
 });
-export function mathResponse(math,key) {
-  const value=math.answers?.[key];
-  if(key.startsWith("trialCard_"))return ({start:"Startkaart",1:"Kaart B",2:"Kaart C",out:"Buitenstaander"})[value] || value;
-  if(key.startsWith("trialRule_"))return ({1:"Voorwaarde 1 · Verschillende symbolen per kaart",2:"Voorwaarde 2 · Precies één gedeeld symbool",3:"Voorwaarde 3 · Geen symbool op alle kaarten"})[value] || value;
-  if(key.startsWith("trialOverlap_") && value!==undefined)return value+" gedeelde symbolen";
+export function mathResponse(math, key) {
+  const value = math.answers?.[key];
+  if (key.startsWith("trialCard_"))
+    return (
+      {
+        start: "Startkaart",
+        1: "Kaart B",
+        2: "Kaart C",
+        out: "Buitenstaander",
+      }[value] || value
+    );
+  if (key.startsWith("trialRule_"))
+    return (
+      {
+        1: "Voorwaarde 1 · Verschillende symbolen per kaart",
+        2: "Voorwaarde 2 · Precies één gedeeld symbool",
+        3: "Voorwaarde 3 · Geen symbool op alle kaarten",
+      }[value] || value
+    );
+  if (key.startsWith("trialOverlap_") && value !== undefined)
+    return value + " gedeelde symbolen";
   return value;
 }
 export const list = (value) => (Array.isArray(value) ? value : []);
@@ -79,6 +115,21 @@ export const date = (value) => {
 };
 export const progress = (s) =>
   Number.isFinite(s.progress) ? Math.max(0, Math.min(100, s.progress)) : 0;
+export const isClosed = (s) =>
+  Boolean(
+    s.groupClosed ||
+      s.roundClosed ||
+      s.team?.closed ||
+      (!s.team && s.lifecycle?.closed),
+  );
+export const workStatus = (s) =>
+  isClosed(s)
+    ? "Afgesloten"
+    : s.submittedAt
+      ? "Ingeleverd"
+      : s.lifecycle?.left && !s.team
+        ? "Groepje verlaten"
+        : "In uitvoering";
 export const runs = (s) =>
   list(s.runs).filter(
     (r) => r && typeof r.id === "string" && r.params && r.evaluation,
@@ -91,11 +142,29 @@ export const best = (s) =>
         b.evaluation.rate - a.evaluation.rate ||
         a.evaluation.avgSteps - b.evaluation.avgSteps,
     )[0];
-export const hints = (s) =>
-  list(s.math?.hints).reduce(
-    (sum, num) => sum + (Number.isInteger(num) ? num : 0),
-    (Number(s.math?.startHints) || 0)+list(s.math?.adaptiveHints).length,
-  );
+export const hints = (s) => {
+  const sources = s.team?.members
+      ?.filter((m) => m.session)
+      .map((m) => m.session) || [s],
+    seen = new Set();
+  let known = false;
+  for (const source of sources) {
+    const rows = globalThis.DobbleProtocol?.hintRows(source);
+    if (rows === null) continue;
+    if (rows) {
+      known = true;
+      for (const r of rows)
+        seen.add(
+          (r.scope === "shared" ? "shared" : source.id) +
+            ":" +
+            r.taskId +
+            ":" +
+            (r.text || r.hintId),
+        );
+    }
+  }
+  return known ? seen.size : null;
+};
 export const passes = (s) =>
   list(s.math?.passed).filter((x) => x === true).length;
 export const review = (s, g) =>
@@ -236,6 +305,11 @@ export function resultsCsv(data, sessions = data.sessions) {
     "Reflectie",
     "Spelresultaten",
     "Docentbeoordeling",
+    "Leerlingpogingen en hints",
+    "Alle trainingspogingen",
+    "Groepsonderzoek",
+    "Versieherstel",
+    "Afsluiting en vertrek",
   ];
   const rows = [keys];
   for (const s of sessions) {
@@ -270,6 +344,34 @@ export function resultsCsv(data, sessions = data.sessions) {
         JSON.stringify(s.reflection),
         JSON.stringify(s.games),
         JSON.stringify(g),
+        JSON.stringify(
+          (s.team?.members || [{ session: s }]).map((m) => ({
+            id: m.session?.id,
+            analytics: m.session?.analytics,
+            history: m.session?.math?.history,
+          })),
+        ),
+        JSON.stringify(
+          (s.team?.members || [{ session: s }]).map((m) => ({
+            id: m.session?.id,
+            attempts: m.session?.research?.trainingAttempts,
+          })),
+        ),
+        JSON.stringify(s.researchGroup),
+        JSON.stringify(
+          (s.team?.members || [{ session: s }]).map((m) => ({
+            id: m.session?.id,
+            recovery: m.session?.recovery,
+          })),
+        ),
+        JSON.stringify({
+          closed: s.groupClosed || s.lifecycle?.closed,
+          members: (s.team?.members || [{ session: s }]).map((m) => ({
+            id: m.id || s.id,
+            leftAt: m.leftAt,
+            lifecycle: m.session?.lifecycle,
+          })),
+        }),
       ]);
     }
   }

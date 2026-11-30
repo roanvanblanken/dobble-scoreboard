@@ -1,6 +1,14 @@
 # Dobble Scoreboard
 
+**Definitief verwijderen en leerlingen resetten:** beschikbaar bij ieder groepje, per ronde en voor alle groepjes onder Beheer. Ook gewone en ingeleverde groepen kunnen worden verwijderd. De bevestiging toont de betrokken groepjes en vraagt om `VERWIJDER`. Antwoorden, hints, trainingen, spelresultaten en beoordelingen worden verwijderd; actieve leerlingtabbladen krijgen een lege nieuwe poging. Download desgewenst eerst een JSON-back-up via het bevestigingsvenster. Afsluiten met behoud van werk blijft een afzonderlijke actie.
+
+Het groepjesoverzicht toont naast de totale voortgang ook individuele afronding, het bewijs, resultaten per experiment en vertrokken groepsleden. Je kunt één groepje afsluiten of, via het overzicht en Workshopbeheer, een hele ronde of alle workshops. Vooraf zie je welke groepjes dit betreft. Afsluiten bewaart antwoorden, beoordelingen en de werkelijk behaalde voortgang; het markeert onafgemaakt werk niet als ingeleverd. Heropenen kan per groepje. Het heropenen van een ronde staat eerst nieuwe starts toe; heropen bestaande groepjes afzonderlijk om hun werk te hervatten.
+
 Groepjes die op aparte leerlingapparaten beginnen verschijnen als één groepje. De werkbladen Ordenen, Groepsgrootte, Keuzes kaart A en Mini-Dobble tonen per leerling een rij. Formule, Bewijs en Reflectie tonen het gezamenlijke werk. Onder Wiskunde selecteert de docent een leerling of het gezamenlijke deel. Individuele feedback krijgt een eigen sleutel en blijft gekoppeld aan die leerling.
+
+Nieuwe v2-groepen wisselen na het gezamenlijke bewijs meerdere keren tussen zelfstandig experimenteren en gezamenlijk vergelijken. In Overzicht en Informatica staan de taakverdeling, ontbrekende varianten, opgeslagen resultaten, conclusies en alle trainingspogingen. Het leerprocesoverzicht onderscheidt concepten, gecontroleerde pogingen, unieke individuele/gezamenlijke hints en actieve tijd. Tijdlijnen gebruiken uitsluitend opgeslagen gebeurtenissen; oude ontbrekende registratie blijft onbekend. Open redeneringen blijven onder de bestaande rubric vallen.
+
+Een docent kan met een reden de groepsleider wijzigen, een huidige/toekomstige variant opnieuw toewijzen of ontbrekende resultaten vrijgeven. De groepsgeschiedenis bewaart deze uitzonderingen; er worden geen vervangende meetresultaten gemaakt. CSV heeft aanvullende kolommen voor analytics, trainingen, groepsonderzoek en herstel. Oude tabbladen, imports, exports en beoordelingen blijven beschikbaar.
 
 Na een antwoordcontrole verschijnt de bevestigde opslag via live-wijzigingssignalen. Een controle iedere tien seconden vangt een onderbroken verbinding op. Bij verversen blijven zoekfilters, tabelscroll en getypte beoordelingen behouden. Een tijdelijk testgroepje verwijderen ruimt ook de bijbehorende individuele testsessies op.
 
@@ -30,10 +38,13 @@ Het tabblad **Antwoorden** toont één compact raster met een rij per groepje. K
 - Open een groepje en kies **Wiskunde**, **Informatica** of **Reflectie**. Geef open antwoorden handmatig feedback. In **Beoordeling** geef je per leerdoel aan in hoeverre het is aangetoond en markeer je het nakijken als voltooid. Bewaar je wijzigingen.
 - In **Informatica** kun je twee runs naast elkaar zetten. **Agentvergelijking** toont per groepje de beste run binnen één gekozen spelvariant, modelversie, evaluatieseed en evaluatieomvang. De rangorde gebruikt de geëvalueerde winkans en daarna gemiddelde zoekstappen.
 - In **Beheer** maak je een workshopronde met een eigen ID. Voeg aan de leerling-URL `?ronde=ronde-id` toe voor die les. Een lokale ronde gaat mee in een dashboardbackup. Een ronde die je online aanmaakt wordt in de schoolopslag bewaard.
-- Archiveer een groepje in het detailvenster. Onder **Gearchiveerde groepjes** kun je het terugzetten. Alleen een ingelogde docent kan een als test gemarkeerde sessie definitief verwijderen, na bevestiging met de naam van het groepje.
+- Archiveer een groepje in het detailvenster. Onder **Gearchiveerde groepjes** kun je het terugzetten. Een ingelogde docent kan ook ieder groepje definitief verwijderen en de leerlingen resetten, na bevestiging met `VERWIJDER`.
 - Exporteer per groepje onder **Sessiebeheer** of alle sessies onder **Beheer**. CSV gebruikt UTF-8 met puntkomma’s en bevat ook antwoorden, experimenten en beoordelingen. JSON bevat de volledige gegevens en is opnieuw te importeren. Bewaar bestanden met leerlinggegevens op een besloten schoollocatie.
 
 ## Publiceren op GitHub Pages
 
 Plaats de statische bestanden uit deze map in de hoofdmap van de repository `dobble-scoreboard`. Kies bij **Settings → Pages → Deploy from a branch** de publicatiebranch en `/(root)`. De site gebruikt relatieve bestandspaden en heeft geen buildstap nodig. Alleen de docentproxy verwerkt de geheime Storage API-key en beslist welke schoolgegevens een gebruiker mag zien.
 
+## Feedback v2
+
+De bijbehorende `dobble-workshop/docs/IMPLEMENTATIE-V2.md` en `TESTRAPPORT-V2.md` beschrijven het gezamenlijke contract, de migratie zonder bulkconversie en de lokale controles. `protocol.js` moet bytegelijk blijven aan de workshopkopie en `dobble-proxy/protocol.mjs`. Gebruik de bijgewerkte proxy voordat je deze dashboarduitbreiding publiceert. De nieuwe schermen zijn getest met lokale synthetische sessies en echte browsertrainingen, niet met echte schoolgegevens.

@@ -1,6 +1,8 @@
-import {answerGrid,answerTabs} from "./answers.js";
+import { answerGrid, answerTabs } from "./answers.js";
 import {
   best,
+  isClosed,
+  workStatus,
   boolText,
   cohort,
   date,
@@ -26,6 +28,47 @@ export function roundOptions(data) {
   for (const r of data.rounds) m.set(r.id, r.name);
   return [...m].sort((a, b) => a[1].localeCompare(b[1], "nl"));
 }
+function milestones(s) {
+  const members = s.team?.members || [],
+    f = s.researchGroup;
+  if (!members.length) return "";
+  const joined = members.filter((m) => !m.leftAt),
+    ready = joined.filter((m) => m.ready).length;
+  return (
+    '<div class="group-milestones"><span>Individueel klaar: ' +
+    ready +
+    "/" +
+    joined.length +
+    "</span><span>Bewijs: " +
+    (s.math?.passed?.[3] ? "klaar" : "nog bezig") +
+    "</span>" +
+    (f
+      ? [1, 2, 3]
+          .map((e) => {
+            const tasks = f.tasks.filter((t) => t.experiment === e);
+            if (!tasks.length)
+              return "<span>E" + e + ": nog niet gestart</span>";
+            return (
+              "<span>E" +
+              e +
+              ": " +
+              tasks.filter((t) => f.selected[t.id]).length +
+              "/" +
+              (tasks.length || "nog niet gestart") +
+              (f.conclusions[e] ? " · besproken" : "") +
+              "</span>"
+            );
+          })
+          .join("")
+      : "") +
+    (members.some((m) => m.leftAt)
+      ? "<span>" +
+        members.filter((m) => m.leftAt).length +
+        " uit groepje</span>"
+      : "") +
+    "</div>"
+  );
+}
 const statusTag = (str, style = "") =>
   `<span class="tag ${style}">${h(str)}</span>`;
 const cols = [
@@ -44,12 +87,35 @@ const cols = [
   ["Laatste activiteit", (s) => s.updatedAt],
 ];
 export function answerRows(data, filters, sheet = "ordering") {
-  return answerGrid(visibleSessions(data,filters),sheet);
+  return answerGrid(visibleSessions(data, filters), sheet);
 }
 export function answersOverview(data, filters, sheet = "ordering") {
-  return '<section class="answer-sheet"><div class="sheet-heading"><h1 tabindex="-1">Antwoorden</h1><div class="toolbar"><label class="search">Groepje zoeken<input id="search" type="search" value="'+h(filters.search)+'"></label><label>Workshopronde<select id="round">'+options([['','Alle rondes'],...roundOptions(data)],filters.round)+'</select></label><label>Status<select id="status">'+options([['','Alle statussen'],['active','Actief'],['submitted','Ingeleverd'],['pending','Na te kijken'],['done','Beoordeeld'],['archive','Gearchiveerd']],filters.status)+'</select></label></div></div>'+answerTabs(sheet)+'<div id="rows">'+answerRows(data,filters,sheet)+'</div></section>';
+  return (
+    '<section class="answer-sheet"><div class="sheet-heading"><h1 tabindex="-1">Antwoorden</h1><div class="toolbar"><label class="search">Groepje zoeken<input id="search" type="search" value="' +
+    h(filters.search) +
+    '"></label><label>Workshopronde<select id="round">' +
+    options([["", "Alle rondes"], ...roundOptions(data)], filters.round) +
+    '</select></label><label>Status<select id="status">' +
+    options(
+      [
+        ["", "Alle statussen"],
+        ["active", "Actief"],
+        ["closed", "Afgesloten"],
+        ["submitted", "Ingeleverd"],
+        ["pending", "Na te kijken"],
+        ["done", "Beoordeeld"],
+        ["archive", "Gearchiveerd"],
+      ],
+      filters.status,
+    ) +
+    "</select></label></div></div>" +
+    answerTabs(sheet) +
+    '<div id="rows">' +
+    answerRows(data, filters, sheet) +
+    "</div></section>"
+  );
 }
-function visibleSessions(data,filters) {
+function visibleSessions(data, filters) {
   return data.sessions.filter((s) => {
     const g = data.grades[s.id] || {};
     return (
@@ -61,14 +127,15 @@ function visibleSessions(data,filters) {
           .toLocaleLowerCase("nl")
           .includes(filters.search.toLocaleLowerCase("nl"))) &&
       (filters.status !== "submitted" || s.submittedAt) &&
-      (filters.status !== "active" || !s.submittedAt) &&
+      (filters.status !== "active" || (!s.submittedAt && !isClosed(s))) &&
+      (filters.status !== "closed" || isClosed(s)) &&
       (filters.status !== "pending" || (s.submittedAt && !g.complete)) &&
       (filters.status !== "done" || g.complete)
     );
   });
 }
 export function overviewTable(data, filters, local) {
-  const rows = visibleSessions(data,filters);
+  const rows = visibleSessions(data, filters);
   if (!rows.length) {
     const connect = local && !data.sessions.length && globalThis.DOBBLE_PROXY;
     const prompt = data.sessions.length
@@ -98,27 +165,76 @@ export function overviewTable(data, filters, local) {
         : String(x).localeCompare(String(y), "nl", { numeric: true });
     return filters.desc ? -diff : diff;
   });
-  const headings=[["Groepje",0],["Voortgang",1],["Status",4],["Opdrachten",5],["Agent",7],["Activiteit",12]];
-  return `<div class="table-scroll group-list" role="region" aria-label="Groepjes"><table class="group-table"><colgroup><col style="width:23%"><col style="width:23%"><col style="width:15%"><col style="width:14%"><col style="width:12%"><col style="width:13%"></colgroup><thead><tr>${headings.map(([title,i])=>`<th scope="col" ${filters.col===i?'aria-sort="'+(filters.desc?'descending':'ascending')+'"':''}><button data-sort="${i}">${title} ${filters.col===i?(filters.desc?'↓':'↑'):''}</button></th>`).join("")}</tr></thead><tbody>${rows
+  const headings = [
+    ["Groepje", 0],
+    ["Voortgang", 1],
+    ["Status", 4],
+    ["Opdrachten", 5],
+    ["Agent", 7],
+    ["Activiteit", 12],
+  ];
+  return `<div class="table-scroll group-list" role="region" aria-label="Groepjes"><table class="group-table"><colgroup><col style="width:23%"><col style="width:23%"><col style="width:15%"><col style="width:14%"><col style="width:12%"><col style="width:13%"></colgroup><thead><tr>${headings.map(([title, i]) => `<th scope="col" ${filters.col === i ? 'aria-sort="' + (filters.desc ? "descending" : "ascending") + '"' : ""}><button data-sort="${i}">${title} ${filters.col === i ? (filters.desc ? "↓" : "↑") : ""}</button></th>`).join("")}</tr></thead><tbody>${rows
     .map((s) => {
       const r = best(s),
         g = data.grades[s.id] || {};
       const cells = [
-        '<div class="progress-cell"><progress max="100" value="'+progress(s)+'" aria-label="Voortgang van '+h(names(s))+'"></progress><span>'+nfmt(progress(s))+'%</span></div><small>'+h(s.stage || "—")+'</small>',
+        '<div class="progress-cell"><progress max="100" value="' +
+          progress(s) +
+          '" aria-label="Voortgang van ' +
+          h(names(s)) +
+          '"></progress><span>' +
+          nfmt(progress(s)) +
+          "%</span></div><small>" +
+          h(s.stage || "—") +
+          "</small>" +
+          milestones(s),
         statusTag(
-          s.submittedAt ? "Ingeleverd" : "Actief",
+          isClosed(s)
+            ? "Afgesloten"
+            : s.submittedAt
+              ? "Ingeleverd"
+              : s.researchGroup?.phase === "experiment-individual"
+                ? "Wacht op " +
+                  s.researchGroup.tasks.filter(
+                    (t) =>
+                      t.experiment === s.researchGroup.experiment &&
+                      !s.researchGroup.selected[t.id] &&
+                      !s.researchGroup.waivers[t.id],
+                  ).length +
+                  " varianten"
+                : s.researchGroup?.phase === "experiment-shared"
+                  ? "Samen vergelijken"
+                  : "Actief",
           s.submittedAt ? "good" : "",
-        )+'<br>'+
-        statusTag(
-          review(s, g),
-          g.complete ? "good" : s.submittedAt ? "wait" : "",
-        ),
-        '<span>Wiskunde '+passes(s)+' / 4</span><small>'+runs(s).length+' trainingen · '+hints(s)+' hints</small>',
-        r?'<strong>'+pct(r.evaluation.rate)+'</strong><small>'+nfmt(r.evaluation.avgSteps)+' zoekstappen¹</small>':'<small>Nog geen training</small>',
+        ) +
+          "<br>" +
+          statusTag(
+            review(s, g),
+            g.complete ? "good" : s.submittedAt ? "wait" : "",
+          ),
+        "<span>Wiskunde " +
+          passes(s) +
+          " / 4</span><small>" +
+          runs(s).length +
+          " trainingen · " +
+          (hints(s) ?? "onbekend") +
+          " hints</small>",
+        r
+          ? "<strong>" +
+            pct(r.evaluation.rate) +
+            "</strong><small>" +
+            nfmt(r.evaluation.avgSteps) +
+            " zoekstappen¹</small>"
+          : "<small>Nog geen training</small>",
         date(s.updatedAt),
       ];
-      const background=list(s.informatics).filter(value=>value===true).length+' / '+s.names.length+' informatica · Python '+boolText(s.python);
-      return `<tr><th scope="row"><button class="link group-name" data-group="${h(s.id)}"><span>${h(names(s))}</span></button><small>${h(background)}</small></th>${cells.map((v,i)=>`<td data-label="${headings[i+1][0]}">${v}</td>`).join("")}</tr>`;
+      const background =
+        list(s.informatics).filter((value) => value === true).length +
+        " / " +
+        s.names.length +
+        " informatica · Python " +
+        boolText(s.python);
+      return `<tr><th scope="row"><button class="link group-name" data-group="${h(s.id)}"><span>${h(names(s))}</span></button><small>${h(background)}</small>${!local ? `<button class="link lifecycle-row-action" data-action="${isClosed(s) ? "request-reopen" : "request-close"}" data-lifecycle-target="${h(s.id)}">${isClosed(s) ? "Heropenen" : "Afsluiten"}</button><button class="link lifecycle-row-action danger" data-action="request-reset" data-lifecycle-target="${h(s.id)}">Verwijderen / resetten</button>` : ""}</th>${cells.map((v, i) => `<td data-label="${headings[i + 1][0]}">${v}</td>`).join("")}</tr>`;
     })
     .join(
       "",
@@ -132,7 +248,11 @@ export function overview(data, filters, local) {
   );
   const submitted = active.filter((s) => s.submittedAt);
   const metrics = [
-    ["Actieve groepjes", active.length - submitted.length],
+    [
+      "Actieve groepjes",
+      active.filter((s) => !s.submittedAt && !isClosed(s)).length,
+    ],
+    ["Afgesloten", active.filter(isClosed).length],
     ["Ingeleverd", submitted.length],
     [
       "Gem. voortgang",
@@ -156,6 +276,7 @@ export function overview(data, filters, local) {
         [
           ["", "Alle statussen"],
           ["active", "Actief"],
+          ["closed", "Afgesloten"],
           ["submitted", "Ingeleverd"],
           ["pending", "Na te kijken"],
           ["done", "Beoordeeld"],
@@ -163,9 +284,12 @@ export function overview(data, filters, local) {
         ],
         filters.status,
       )}</select></label>
-      <label>Sorteren<select id="group-sort">${options(cols.map(([label],i)=>[i,label]),filters.col)}</select></label>
-      <button type="button" data-sort="${filters.col}">${filters.desc?'Aflopend ↓':'Oplopend ↑'}</button>
-    </div><div id="rows">${overviewTable(data, filters, local)}</div></section>`;
+      <label>Sorteren<select id="group-sort">${options(
+        cols.map(([label], i) => [i, label]),
+        filters.col,
+      )}</select></label>
+      <button type="button" data-sort="${filters.col}">${filters.desc ? "Aflopend ↓" : "Oplopend ↑"}</button>
+    </div>${!local ? `<div class="actions group-close-all"><button data-action="request-close" data-lifecycle-scope="${filters.round ? "round" : "all"}" data-lifecycle-round="${h(filters.round)}">${filters.round ? "Deze hele ronde afsluiten" : "Alle workshops afsluiten"}</button><button class="danger" data-action="request-reset" data-lifecycle-scope="${filters.round ? "round" : "all"}" data-lifecycle-round="${h(filters.round)}">${filters.round ? "Groepjes in deze ronde verwijderen en resetten" : "Alle groepjes verwijderen en resetten"}</button></div>` : ""}<div id="rows">${overviewTable(data, filters, local)}</div></section>`;
 }
 export function leaderboard(data, current, round) {
   const groups = new Map();
@@ -222,7 +346,18 @@ export function management(data, local) {
   const rounds = roundOptions(data);
   return `<h1 tabindex="-1">Workshopbeheer</h1><p class="lead">Beheer workshoprondes, inzendingen en bestanden voor je eigen administratie.</p>
   <div class="manage section-stack"><section class="box"><h2>Resultaten exporteren</h2><p class="muted">CSV bevat een regel per trainingsrun. JSON bewaart ook de volledige sessies en bijbehorende docentfeedback.</p><div class="actions"><button data-action="all-csv" ${data.sessions.length ? "" : "disabled"}>Alle resultaten als CSV</button><button data-action="all-json" ${data.sessions.length || data.rounds.length ? "" : "disabled"}>Volledige JSON-export</button></div></section>
-    <section class="box"><h2>Workshoprondes</h2>${rounds.length ? `<ul>${rounds.map(([id, name]) => `<li>${h(name)}${id === name ? "" : " · " + h(id)}</li>`).join("")}</ul>` : '<p class="muted">Er zijn nog geen workshoprondes.</p>'}<button data-action="new-round">Ronde aanmaken</button></section>
+    <section class="box"><h2>Workshoprondes</h2>${
+      rounds.length
+        ? `<ul class="round-management">${rounds
+            .map(([id, name]) => {
+              const closed = data.rounds.find((r) => r.id === id)?.closed;
+              return `<li><div><strong>${h(name)}</strong><small>${h(id)} · ${closed ? "Afgesloten" : "Open"}</small></div>${!local ? `<button data-action="${closed ? "request-reopen" : "request-close"}" data-lifecycle-scope="round" data-lifecycle-round="${h(id)}">${closed ? "Ronde heropenen" : "Ronde afsluiten"}</button><button class="danger" data-action="request-reset" data-lifecycle-scope="round" data-lifecycle-round="${h(id)}">Groepjes verwijderen en resetten</button>` : ""}</li>`;
+            })
+            .join("")}</ul>`
+        : '<p class="muted">Er zijn nog geen workshoprondes.</p>'
+    }<button data-action="new-round">Ronde aanmaken</button></section>
+    ${!local ? '<section class="box"><h2>Alles afsluiten</h2><p>Stop alle huidige workshops en sluit de bestaande rondes. Het werk blijft bewaard.</p><button data-action="request-close" data-lifecycle-scope="all">Alle workshops afsluiten</button></section>' : ""}
+    ${!local ? '<section class="box"><h2>Groepjes verwijderen en resetten</h2><p>Verwijder alle groepjes, antwoorden en beoordelingen en laat de leerlingen opnieuw beginnen.</p><button class="danger" data-action="request-reset" data-lifecycle-scope="all">Alle groepjes verwijderen en resetten</button></section>' : ""}
     <section class="box"><h2>Archief</h2><p class="muted">Gearchiveerde groepjes blijven beschikbaar met alle antwoorden en beoordelingen.</p><button data-action="show-archive">Gearchiveerde groepjes</button></section>
     <section class="box"><h2>${local ? "Lokale bestanden" : "Schoolopslag"}</h2><p class="muted">${local ? "Open een workshopbestand of een eerder bewaarde dashboardexport. Bewaar je beoordeling als bestand voordat je dit tabblad sluit." : "De sessielijst wordt elke minuut bijgewerkt zolang dit tabblad zichtbaar is."}</p><button data-action="${local ? "import" : "refresh"}">${local ? "Sessies importeren" : "Nu verversen"}</button></section></div>`;
 }
