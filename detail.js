@@ -370,7 +370,7 @@ export function detail(s, g, tab, pair, models, local, pupilId = "") {
     sections[1] = () => compactDetail(s, 1);
     sections[2] = () => compactDetail(s, 2);
     sections[3] = () => compactDetail(s, 3);
-    sections[4] = () => grading(g, local, {reason:'De losse startkaart en de +1 uitleggen',reward:'Uitleggen wat de agent leert en wat vaststaat',compare:'Een conclusie met een eigen meetwaarde onderbouwen'});
+    sections[4] = () => grading(g, local, {reason:s.compact.edition===2?'Kaartstructuur en telverband verklaren en toepassen':'De losse startkaart en de +1 uitleggen (eerdere vraag)',reward:'Uitleggen wat de agent leert en wat vaststaat',compare:'Een proef en conclusie met eigen meetwaarden onderbouwen'});
   }
   return `<button data-action="back" class="link backlink">Terug naar groepjes</button>
     <h1 tabindex="-1">${h(names(s))}</h1><p class="meta" data-lifecycle-live="status">${h(s.workshopId)} · ${workStatus(s)}${g.archived ? " · Gearchiveerd" : ""}</p>

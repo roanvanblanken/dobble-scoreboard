@@ -18,7 +18,7 @@ const reflection = (index, label) => ({
 });
 export const worksheets = [
   {id:'basis', label:'Basisroute · 20 min', columns:[
-    {key:'compact:formula',label:'De +1 uitgelegd',width:260},
+    {key:'compact:formula',label:'Kaartonderzoek: eigen uitleg',width:260},
     {key:'compact:prediction',label:'Voorspelling',width:240},
     {key:'compact:conclusion',label:'Meting en conclusie',width:280},
     {key:'compact:exit',label:'Eigen uitleg per leerling',width:380},
