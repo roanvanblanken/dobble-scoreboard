@@ -23,6 +23,7 @@ import {
   variant,
 } from "./data.js";
 import { learning, research } from "./analytics.js";
+import { compactDetail } from "./compact.js";
 
 const text = (value) =>
   h(
@@ -285,9 +286,9 @@ function reflection(s, g, local) {
     ${questions.length ? questions.map((q, i) => `<article class="answer"><h3>${text(q)}</h3><p class="response">${text(ref.answers?.[i] || "Nog geen antwoord.")}</p>${gradeField("reflectionFeedback", String(i), "Feedback bij dit antwoord", g.reflectionFeedback[i])}</article>`).join("") : '<p class="muted">Er zijn nog geen reflectievragen opgeslagen.</p>'}
     <div class="actions">${saveGrade(local)}</div>`;
 }
-function grading(g, local) {
+function grading(g, local, selectedGoals = goals) {
   return `<h2>Formatieve beoordeling</h2><div class="section-stack">${Object.entries(
-    goals,
+    selectedGoals,
   )
     .map(([id, label]) =>
       gradeField("levels", id, label, g.levels[id], "level"),
@@ -364,6 +365,13 @@ export function detail(s, g, tab, pair, models, local, pupilId = "") {
     () => reflection(s, g, local),
     () => grading(g, local),
   ];
+  if (s.compact?.version === 1) {
+    sections[0] = () => compactDetail(s, 0);
+    sections[1] = () => compactDetail(s, 1);
+    sections[2] = () => compactDetail(s, 2);
+    sections[3] = () => compactDetail(s, 3);
+    sections[4] = () => grading(g, local, {reason:'De losse startkaart en de +1 uitleggen',reward:'Uitleggen wat de agent leert en wat vaststaat',compare:'Een conclusie met een eigen meetwaarde onderbouwen'});
+  }
   return `<button data-action="back" class="link backlink">Terug naar groepjes</button>
     <h1 tabindex="-1">${h(names(s))}</h1><p class="meta" data-lifecycle-live="status">${h(s.workshopId)} · ${workStatus(s)}${g.archived ? " · Gearchiveerd" : ""}</p>
     <div class="group-progress"><span>${h(s.stage)}</span><progress max="100" value="${progress(s)}" aria-label="Workshopvoortgang"></progress><strong>${nfmt(progress(s))}%</strong></div><nav class="tabs" aria-label="Onderdelen van dit groepje">${detailTabs.map((t, i) => `<button data-tab="${i}" ${tab === i ? 'aria-current="page"' : ""}>${t}</button>`).join("")}</nav>

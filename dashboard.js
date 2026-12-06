@@ -35,7 +35,7 @@ const newFilters = () => ({
 const filters = newFilters();
 const pages = ["Groepjes", "Antwoorden", "Agentvergelijking", "Beheer"];
 let offline = false;
-let answerSheet = "ordering";
+let answerSheet = "basis";
 let pupilId = "",
   stopLive = () => {},
   livePending = false;

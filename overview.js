@@ -212,7 +212,7 @@ export function overviewTable(data, filters, local) {
             review(s, g),
             g.complete ? "good" : s.submittedAt ? "wait" : "",
           ),
-        "<span>Wiskunde " +
+        s.compact ? "<span>Basisroute · " + (s.compact.formulaChecked ? "telling klaar" : "telling bezig") + "</span><small>" + runs(s).length + "/2 trainingen · " + s.compact.hints.length + " hints</small>" : "<span>Wiskunde " +
           passes(s) +
           " / 4</span><small>" +
           runs(s).length +

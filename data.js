@@ -143,6 +143,7 @@ export const best = (s) =>
         a.evaluation.avgSteps - b.evaluation.avgSteps,
     )[0];
 export const hints = (s) => {
+  if (s.compact?.version === 1) return list(s.compact.hints).length;
   const sources = s.team?.members
       ?.filter((m) => m.session)
       .map((m) => m.session) || [s],
@@ -310,6 +311,7 @@ export function resultsCsv(data, sessions = data.sessions) {
     "Groepsonderzoek",
     "Versieherstel",
     "Afsluiting en vertrek",
+    "Basisroute: kaarten, uitleg, hints, tijd en feedback per leerling",
   ];
   const rows = [keys];
   for (const s of sessions) {
@@ -372,6 +374,7 @@ export function resultsCsv(data, sessions = data.sessions) {
             lifecycle: m.session?.lifecycle,
           })),
         }),
+        JSON.stringify(s.compact),
       ]);
     }
   }

@@ -17,6 +17,12 @@ const reflection = (index, label) => ({
   width: 240,
 });
 export const worksheets = [
+  {id:'basis', label:'Basisroute · 20 min', columns:[
+    {key:'compact:formula',label:'De +1 uitgelegd',width:260},
+    {key:'compact:prediction',label:'Voorspelling',width:240},
+    {key:'compact:conclusion',label:'Meting en conclusie',width:280},
+    {key:'compact:exit',label:'Eigen uitleg per leerling',width:380},
+  ]},
   {
     id: "ordering",
     label: "Ordenen",
@@ -114,6 +120,11 @@ export function answerCell(session, key) {
   if (!column) return null;
   const [section, id] = key.split(":");
   const m = session.math || {};
+  if(section==='compact') {
+    const c=session.compact;
+    const answer=!c?'Deze groep volgt de uitgebreide route.':id==='formula'?c.formula.extra:id==='exit'?session.names.map((n,i)=>n+': '+(c.exit[i]?.math||'Nog geen uitleg')+' / '+(c.exit[i]?.ai||'Nog geen uitleg')).join('\n'):c[id];
+    return {question:column.label,answer:answer||'',tab:id==='exit'?3:id==='formula'?1:2};
+  }
   if (section === "reflection")
     return {
       question: session.reflection?.questions?.[Number(id)] || column.label,
