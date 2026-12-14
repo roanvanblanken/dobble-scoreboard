@@ -1,1 +1,28 @@
-<!doctype html><html lang="nl"><meta charset="utf-8"><title>Dobble · Leskaart</title><h1>Dobble v36</h1><p>Iedere leerling opent de workshop op een eigen computer. Eén leerling maakt een groepje (2–4 leerlingen); de anderen gebruiken de groepscode. Iedereen rondt eerst de wiskunde af, daarna wordt het bewijs gezamenlijk gemaakt op het groepsscherm. Vervolgens werkt iedereen zelfstandig aan informatica; na afronding bespreken jullie het resultaat en spelen het duel op het groepsscherm. De docent kan wachtpunten vrijgeven en het groepsscherm wijzigen.</p><p><a href="https://roanvanblanken.github.io/dobble-workshop/">Leerlinglink</a> · <a href="./">Docentdashboard</a> · <a href="https://roanvanblanken.github.io/dobble-demo/">Demo</a></p></html>
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dobble · Leskaart voor de docent</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:clamp(20px,4vw,48px);max-width:950px;background:#faf9ff;color:#28223e;font:16px/1.5 system-ui,sans-serif}
+h1,h2{letter-spacing:-.03em;line-height:1.2}h1{font-size:32px;margin:0 0 12px}h2{font-size:21px;color:#522f9d;margin:19px 0 10px}
+p{margin:0 0 10px}nav{display:flex;flex-wrap:wrap;gap:22px;margin-top:20px}a{color:#522f9d;font-weight:600}
+section{padding:18px 22px;background:#fff;border:1px solid #e3dcf4;border-radius:16px;margin-block:14px;break-inside:avoid}
+section h2{margin-top:0}section p:last-child{margin:0}b{color:#443073}
+@media print{body{padding:0;background:#fff;font-size:12pt}nav{display:none}}
+</style></head>
+<body>
+<h1>Dobble · Leskaart voor de docent</h1>
+<p>Elke leerling opent de workshop op een eigen computer. Eén leerling maakt een groepje van twee tot vier leerlingen. De anderen gebruiken de groepscode. De maker heeft het groepsscherm.</p>
+<section><h2>Wiskunde · ongeveer 30 minuten</h2>
+<p><b>1 · Zelf</b> · Laat leerlingen bij drie symbolen kaarten in groepen ordenen en onderzoeken waarom er hoogstens twee kaarten in één groep passen.</p>
+<p><b>2 · Samen</b> · Op het groepsscherm vergelijken ze hun redeneringen en maken ze één bewijs. Vraag waar de factoren S en S − 1 en de extra kaart in N ≤ S(S − 1) + 1 vandaan komen.</p></section>
+<section><h2>Informatica · ongeveer 20 minuten</h2>
+<p><b>3 · Zelf</b> · Iedereen kiest punten en test een eigen agent. Eerst verandert alleen de beloning per controle, daarna alleen het aantal symbolen. Bij <b>Uitleg teruglezen</b> kunnen leerlingen de stappen opnieuw bekijken.</p>
+<p><b>4 · Samen</b> · Laat iedereen de eigen controlepunten en resultaten noemen. Gebruik het groepsscherm om de keuzes bij drie en acht symbolen te bespreken. De leerlingen spelen om de beurt vijf rondes tegen de agent op dat scherm.</p></section>
+<h2>Waar kunnen leerlingen vastlopen?</h2>
+<p>Een controle die mis is kost in de oefening één punt en de ronde gaat door. Een foute gok kost twee punten en stopt de ronde. Is de tweede controle raak, dan is de som −1 − 1 + 5 = +3.</p>
+<p>Bij +5 voor goed, −2 voor een foute gok en −1 of +5 per controle hebben beide agents alles goed. Zet het gedeelde symbool op plek 8. De ene agent gokt dan zeker goed, de andere controleert ook de laatste mogelijkheid.</p>
+<p>In het docentdashboard kun je het groepsscherm wijzigen of een wachtpunt vrijgeven als er een leerling ontbreekt.</p>
+<nav><a href="https://roanvanblanken.github.io/dobble-workshop/">Leerlinglink</a><a href="./index.html">Docentdashboard</a><a href="https://roanvanblanken.github.io/dobble-demo/">Demo</a></nav>
+</body></html>
